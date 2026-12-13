@@ -2,7 +2,7 @@
 
 Renders site/template.html and site/404.html once per language in site/i18n/, and beside it that
 language's animated manual (site/manual, scripts/manual_i18n.py) with the same header
-and footer (site/partials). Copies site/assets and the localized README hero images,
+and footer (site/partials). Copies site/assets
 and writes CNAME, robots.txt and sitemap.xml for GitHub Pages, and update.json, the app's
 second source for its update check, from the latest published release on GitHub, and plugins/,
 the app's third address of the plugin store, from the plugin repository (the two steps that need
@@ -260,10 +260,6 @@ def main():
     # JSON Schemas referenced from config files (`$schema`); see docs/RELEASING.md.
     if (SITE / "schema").is_dir():
         shutil.copytree(SITE / "schema", out / "schema")
-    for language in languages:
-        hero = ROOT / "docs/assets" / f"hero-{language['code']}.png"
-        if hero.exists():
-            shutil.copy2(hero, out / "assets" / hero.name)
 
     alternates = "\n".join(
         f'<link rel="alternate" hreflang="{lang["code"]}" href="{origin}/{lang["dir"]}">' for lang in languages
@@ -285,10 +281,6 @@ def main():
                 return {"compare_nav": "", "compare_link": ""}
             link = f'href="{home}compare/"{current}>{html.escape(compare["nav"])}</a>'
             return {"compare_nav": f'<a class="nav-compare" {link}', "compare_link": f"<li><a {link}</li>"}
-        hero = ROOT / "docs/assets" / f"hero-{code}.png"
-        if not hero.is_file():
-            raise SystemExit(f"Missing localized share image: {hero}")
-        hero_version = hashlib.sha256(hero.read_bytes()).hexdigest()[:10]
         path = SITE / "i18n" / f"{code}.json"
         strings = dict(english)
         if path.exists():
@@ -309,7 +301,6 @@ def main():
                 for lang in languages
             )
         canonical = f"{origin}/{directory}"
-        hero_image = f"{origin}/assets/hero-{code}.png?v={hero_version}"
         # schema.org data for search engines; "</" is escaped so the JSON cannot close the script tag.
         structured_data = json.dumps({
             "@context": "https://schema.org",
@@ -317,7 +308,6 @@ def main():
             "name": "PecoFence",
             "description": strings["meta.description"],
             "url": canonical,
-            "image": hero_image,
             "inLanguage": code,
             "applicationCategory": "UtilitiesApplication",
             "operatingSystem": "Windows 10, Windows 11",
@@ -332,7 +322,6 @@ def main():
             "root": root,
             "origin": origin,
             "canonical": canonical,
-            "hero_image": hero_image,
             "structured_data": structured_data,
             "alternates": alternates,
             "og_locale": OG_LOCALES.get(code, code.replace("-", "_")),

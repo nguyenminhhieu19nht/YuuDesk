@@ -26,6 +26,9 @@
 /extras/pecofence-promo/review/
 
 # Local editor and credential files
+/.wrangler/
+/.opencode/
+/AGENTS.md
 .env
 .env.*
 !.env.example

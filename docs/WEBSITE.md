@@ -174,7 +174,7 @@ manually from the Actions tab. To use it as the real host instead: in the reposi
 
 Edit `site/i18n/en.json` first, then update every other language file with the same
 key. Keep UI terms identical to the language's catalog in `locales/`, and reuse the
-wording of the matching README in `docs/readme/`. Strings whose keys are inserted
+wording of the matching root README where available. Strings whose keys are inserted
 with `{{raw:...}}` in the template may contain the `<kbd>` and `<code>` markup shown
 in `en.json`; everything else is escaped.
 

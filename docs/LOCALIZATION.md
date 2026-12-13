@@ -2,27 +2,16 @@
 
 Settings → General → Display language supports live switching. New installations
 follow the Windows **display language**, not the region/date-format setting.
-Existing configurations without a `language` field retain Simplified Chinese.
+Existing configurations without a `language` field use English.
 
 | Setting | Language |
 |---|---|
 | `system` | Follow Windows; unsupported display languages fall back to English |
 | `zh-CN` | Simplified Chinese |
-| `zh-TW` | Traditional Chinese |
 | `en` | English |
-| `ja` | Japanese |
-| `ko` | Korean |
-| `de` | German |
-| `fr` | French |
-| `es` | Spanish |
-| `pt-BR` | Portuguese (Brazil) |
-| `ru` | Russian |
-| `it` | Italian |
-| `tr` | Turkish |
 | `vi` | Vietnamese |
 
-Chinese display locales using Traditional Chinese resolve to `zh-TW`. Portuguese
-display locales use the supported Brazilian Portuguese catalog.
+Chinese display locales resolve to `zh-CN`.
 
 ## Catalogs
 
@@ -79,9 +68,6 @@ menu entries are provided by Windows and retain the system's own language.
 
 ## README translations
 
-The root `README.md` is English. Each interface language also has a README under
-`docs/readme/README.<language>.md`, sharing the same structure and a localized hero
-image in `docs/assets/hero-<language>.png`. When the English README changes, update
-every translation in the same change, keep UI terms identical to the language's
-catalog in `locales/`, and rerun `python scripts/make-readme-media.py --stills-only`
-if the hero text in `HERO_TEXT` changed.
+Update [English](../README.md), [Tiếng Việt](../README.vi.md) and
+[简体中文](../README.zh-CN.md) together. Match the UI terms in `locales/` and
+run `python scripts/check-readme-translations.py` from the repository root.

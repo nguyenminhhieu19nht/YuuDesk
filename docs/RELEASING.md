@@ -33,8 +33,7 @@ The source exporter creates
 `dist/github-source/PecoFence/` and a separate source ZIP. It includes existing
 tracked and untracked project source while excluding ignored files, internal
 engineering archives, local media and Git history.
-Curated images and GIFs in `docs/assets/` are included so the root README and the
-translations in `docs/readme/` render after upload.
+Check that all three root READMEs and `docs.md` are present in the export.
 
 For a first public repository, use the exported source folder if the development
 checkout has private screenshots or other artifacts in its historical commits.

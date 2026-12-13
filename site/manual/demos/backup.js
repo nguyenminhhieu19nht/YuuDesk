@@ -150,7 +150,7 @@
         const imp = SM.button(io, '导入…', 56, { right: 10, top: 27 });
         SM.button(io, '导出…', 56, { right: 16 + imp.w, top: 27 });
         // 配置文件: where the configuration is (#cfgPath), then the daily backups
-        const cfg = SM.card(pg, { ic: '\uE8A5', t: '配置文件', s: 'C:\\Users\\Lin\\AppData\\Roaming\\PecoFence\\config.json', keep: true, h: 40, gap: 1, textW: 200 });
+        const cfg = SM.card(pg, { ic: '\uE8A5', t: '配置文件', s: '%APPDATA%\\PecoFence\\config.json', keep: true, h: 40, gap: 1, textW: 200 });
         cfg.n.style.borderRadius = '0';
         SM.button(cfg, '打开配置文件夹', 70, { right: 10 });
         // daily backups are listed by file name (backups/YYYY-MM-DD.json) in every language
