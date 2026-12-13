@@ -1468,7 +1468,7 @@ impl App {
         }
         tracing::warn!("fence limit reached; new fence refused");
         if let Some(t) = &self.tray {
-            t.show_info("PecoFence", &fence_limit_text(), true);
+            t.show_info("YuuDesk", &fence_limit_text(), true);
         }
         false
     }

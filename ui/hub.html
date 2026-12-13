@@ -1,0 +1,612 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- PECOFENCE_LOCALE -->
+<script>
+  // Script errors go to the app's log: the error type and where it happened, never the
+  // message, which can quote what the user typed.
+  (() => {
+    const report = (error, file, line, col) => {
+      const wv = window.chrome && window.chrome.webview;
+      if (wv) wv.postMessage({ type: 'action', name: 'pageError', kind: String((error && error.name) || ''), file: String(file || ''), line: line || 0, col: col || 0 });
+    };
+    window.addEventListener('error', e => report(e.error, e.filename, e.lineno, e.colno));
+    window.addEventListener('unhandledrejection', e => report(e.reason, '', 0, 0));
+    // The page stays invisible until it has its state (the `shown` class). A state that never
+    // comes must not leave the window empty.
+    setTimeout(() => document.documentElement.classList.add('shown'), 3000);
+  })();
+</script>
+<script src="i18n.js"></script>
+<title>YuuDesk Shortcut</title>
+<style>
+  /* PecoFence design tokens and components, inlined by the host (`ui/design-tokens.css`). */
+  __DESIGN_TOKENS__
+
+  html, body { height: 100%; overflow: hidden; }
+  body { background: transparent; }
+  :root:not(.shown) body > * { opacity: 0; }
+  /* The host state lands after the first style pass; switches must not slide into it. */
+  :root:not(.ready) *, :root:not(.ready) *::before, :root:not(.ready) *::after { transition: none !important; }
+
+  .icon { width: 20px; height: 20px; flex: none; }
+  .icon.sm { width: 16px; height: 16px; }
+
+  /* The window: one column of panels over the tray, a header and a footer pinned. */
+  .hub {
+    height: 100%;
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    gap: 12px;
+    padding: 14px 14px 12px;
+    border-radius: var(--radius-card);
+    overflow: hidden;
+  }
+  .hub-head { display: flex; align-items: center; gap: 10px; padding: 2px 4px 0; -webkit-app-region: drag; }
+  .hub-head .mark { width: 26px; height: 26px; flex: none; color: var(--accent); }
+  .hub-head .name { font: 600 16px/20px var(--font-display); letter-spacing: 0.2px; }
+  .hub-head .where { font: 500 11px/14px var(--font-ui); color: var(--text3); }
+  .hub-head .spacer { flex: 1; }
+  .hub-head button { -webkit-app-region: no-drag; }
+  .icon-btn {
+    width: 30px; height: 30px; padding: 0;
+    display: grid; place-items: center;
+    border: 0; border-radius: var(--radius-control);
+    background: transparent; color: var(--text2); cursor: pointer;
+    transition: background-color var(--faster) linear, color var(--faster) linear;
+  }
+  .icon-btn:hover { background: var(--control-hover); color: var(--text); }
+  .icon-btn:active { background: var(--control-pressed); }
+
+  /* The search filters features; the sections follow it. */
+  .find { display: flex; align-items: center; gap: 8px; padding: 0 10px 0 10px; border-radius: var(--radius-pill); min-height: 34px; }
+  .find .icon { color: var(--text3); width: 16px; height: 16px; }
+  .find input {
+    flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text);
+    font: 13px/18px var(--font-ui); outline: 0; padding: 6px 0;
+    user-select: text;
+  }
+  .find input::placeholder { color: var(--text3); }
+  .find.empty { display: none; }
+
+  /* Scrolling column of panels. */
+  .scroller { overflow-y: auto; overflow-x: hidden; padding: 2px 4px 2px 2px; scrollbar-width: thin; scrollbar-color: var(--stroke) transparent; }
+  .scroller::-webkit-scrollbar { width: 8px; }
+  .scroller::-webkit-scrollbar-thumb { background: var(--stroke); border-radius: 8px; }
+
+  .tier { margin: 0 0 12px; }
+  .tier-head { display: flex; align-items: baseline; gap: 8px; padding: 4px 4px 8px; }
+  .tier-head .n { font: 600 12px/16px var(--font-display); color: var(--accent); }
+  .tier-head .t { font: 600 12px/16px var(--font-display); color: var(--text3); letter-spacing: 0.6px; text-transform: uppercase; }
+  .tier-head .badge { margin-left: auto; font: 600 10px/14px var(--font-ui); color: var(--on-accent); background: var(--accent); border-radius: var(--radius-pill); padding: 1px 8px; }
+
+  .panel { display: flex; flex-direction: column; overflow: hidden; margin-bottom: 8px; }
+  .panel .row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; min-height: 44px; }
+  .panel .row + .row, .panel .drawer { border-top: 1px solid var(--line); }
+  .panel .glyph { color: var(--text2); }
+  .panel .label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; }
+  .panel .label .t { font: 500 13px/18px var(--font-ui); }
+  .panel .label .hint { font: 11px/15px var(--font-ui); color: var(--text3); margin-top: 1px; }
+  .panel .row .value { font: 12px/16px var(--font-ui); color: var(--text3); }
+  .panel .row.hidden, .tier.hidden { display: none; }
+
+  /* The two details a feature answers with: what it does, and how to use it. */
+  .drawer { padding: 0 12px; }
+  .drawer.open { padding: 10px 12px 12px; }
+  .drawer h4 { margin: 0 0 4px; font: 600 11px/15px var(--font-ui); color: var(--text3); letter-spacing: 0.4px; text-transform: uppercase; }
+  .drawer p { margin: 0 0 10px; font: 12px/18px var(--font-ui); color: var(--text2); }
+  .drawer p:last-child { margin-bottom: 0; }
+  .drawer kbd {
+    font: 600 10px/14px var(--font-mono); padding: 1px 5px; border-radius: 4px;
+    background: var(--control); border: 1px solid var(--stroke);
+  }
+  .drawer .more { margin-top: 2px; }
+
+  /* A select or an action inside a row keeps the row's height. */
+  .panel select {
+    appearance: none; -webkit-appearance: none;
+    font: 500 12px/16px var(--font-ui); color: var(--text);
+    background: var(--control); border: 1px solid var(--stroke); border-radius: var(--radius-control);
+    padding: 5px 26px 5px 10px; cursor: pointer;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 12 12'><path d='m2.5 4.25 3.5 3.5 3.5-3.5' fill='none' stroke='%23cfcfcf' stroke-width='1.4' stroke-linecap='round'/></svg>");
+    background-repeat: no-repeat; background-position: right 8px center;
+    transition: background-color var(--faster) linear, border-color var(--faster) linear;
+  }
+  :root.light .panel select { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 12 12'><path d='m2.5 4.25 3.5 3.5 3.5-3.5' fill='none' stroke='%235d5d5d' stroke-width='1.4' stroke-linecap='round'/></svg>"); color: var(--text); }
+  .panel select:hover { background-color: var(--control-hover); }
+
+  /* The footer: the two ways out and the shortcut's state. */
+  .hub-foot { display: flex; align-items: center; gap: 8px; padding: 10px 4px 0; }
+  .hub-foot .note { flex: 1; min-width: 0; font: 11px/15px var(--font-ui); color: var(--text3); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* The card that says a switch changed something the page could not draw. */
+  .toast {
+    position: absolute; left: 14px; right: 14px; bottom: 64px;
+    padding: 10px 12px; border-radius: var(--radius-card);
+    background: var(--card-solid); color: var(--text); border: 1px solid var(--stroke);
+    box-shadow: var(--glass-shadow); font: 12px/18px var(--font-ui);
+    opacity: 0; transform: translateY(8px); pointer-events: none;
+    transition: opacity var(--fast) linear, transform var(--fast) var(--decelerate);
+  }
+  .toast.show { opacity: 1; transform: none; }
+  .toast.error { color: var(--error); }
+
+  ::selection { background: var(--accent); color: var(--on-accent); }
+  :focus-visible { outline: 2px solid var(--text); outline-offset: 1px; border-radius: 4px; }
+</style>
+</head>
+<body>
+__ICONS_SVG__
+<div class="hub hub-canvas" id="hub">
+  <header class="hub-head">
+    <svg class="icon mark"><use href="#i-grid"/></svg>
+    <div>
+      <div class="name" data-i18n="YuuDesk 快捷面板">YuuDesk 快捷面板</div>
+      <div class="where" id="where"></div>
+    </div>
+    <span class="spacer"></span>
+    <button type="button" class="icon-btn" id="pin" title="Ghim lối tắt ra Desktop" data-i18n-title="把快捷方式固定到桌面">
+      <svg class="icon sm"><use href="#i-jump"/></svg>
+    </button>
+    <button type="button" class="icon-btn" id="close" title="Đóng" data-i18n-title="关闭">
+      <svg class="icon sm"><use href="#i-close"/></svg>
+    </button>
+  </header>
+
+  <label class="find glass" id="findBox">
+    <svg class="icon"><use href="#i-search"/></svg>
+    <input type="search" id="find" autocomplete="off" spellcheck="false" placeholder="Tìm một tính năng" data-i18n-placeholder="查找一项功能">
+  </label>
+
+  <div class="scroller" id="scroller"></div>
+
+  <footer class="hub-foot">
+    <button type="button" class="button primary" id="openSettings" data-i18n="所有设置">所有设置</button>
+    <button type="button" class="button" id="openPeek" data-i18n="速览所有栅栏">速览所有栅栏</button>
+    <span class="note" id="note"></span>
+  </footer>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+  const wv = window.chrome && window.chrome.webview;
+  const send = m => wv && wv.postMessage(m);
+  const t = (key) => window.PecoFenceI18n ? window.PecoFenceI18n.text(key) : key;
+  const tf = (key, args) => window.PecoFenceI18n ? window.PecoFenceI18n.format(key, ...args) : key;
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const $ = id => document.getElementById(id);
+
+  // One feature of the Hub.  `key` is the settings path the host flips (`hub.openFeature`),
+  // `kind` says which control it takes; `info` is the drawer's two paragraphs and a tip about
+  // the deep settings the same feature also has.
+  //
+  // Every feature answers two ways, as the task asks: a switch (or a choice) that acts at
+  // once, and the ⓘ beside its name, which opens what it does, how to use it, and where to tune
+  // it further.  The four tiers are the order of the task's list.
+  const TIERS = [
+    {
+      key: 'basic', name: '基础', title: '第一层 · 基础',
+      features: [
+        {
+          key: 'autoOrganizeEverything', icon: 'i-sort', action: true,
+          name: '自动整理一切',
+          desc: '把图标归类，再整理顺序、尺寸、对齐和小工具，一次性排好。',
+          value: '全部整理',
+          info: {
+            how: '点这里运行所有步骤（归类 → 排序 → 调整尺寸 → 对齐 → 归拢小工具）。开始前会自动留一份快照，按 Ctrl+Z 或到“布局与备份”恢复即可。',
+          },
+        },
+        {
+          key: 'autoSortApps', icon: 'i-sort', action: true,
+          name: '把应用自动归类',
+          desc: '只把桌面上的应用和文件分进最合适的栅栏，不移动栅栏本身。',
+          value: '只归类应用',
+          info: {
+            how: '点这里只做归类：按名称、类型、安装目录和快捷方式目标把应用放进最合适的栅栏，栅栏的位置和大小保持不变。',
+          },
+        },
+        {
+          key: 'oneClickOrganize', icon: 'i-sort', action: true,
+          name: '一键智能整理',
+          desc: '把散落的图标收进合适的栅栏。',
+          value: '立即整理',
+          info: {
+            how: '点这里，或用托盘菜单的“立即应用整理规则”。整理后可以用 Ctrl+Z 撤销。',
+          },
+        },
+        {
+          key: 'quickHide.enabled', icon: 'i-cursor', name: '双击桌面隐藏 / 显示',
+          desc: '双击桌面的空白处，收起或唤回所有栅栏。',
+          info: {
+            how: '双击空白处即可。右键栅栏标题，可以让它“双击桌面隐藏时保留此栅栏”。',
+          },
+        },
+        {
+          key: 'lockedLayout', icon: 'i-lock', action: true,
+          name: '锁定栅栏布局',
+          desc: '固定每个栅栏的位置和大小，避免误拖。',
+          value: '设置…',
+          info: {
+            how: '在栅栏标题上右键选“锁定位置和大小”，或在“设置 › 栅栏”里为每个栅栏打开。再点一次解除。',
+          },
+        },
+        {
+          key: 'showTitleBars', icon: 'i-title', action: true,
+          name: '显示栅栏标题栏',
+          desc: '每个栅栏顶部的名字、标签页和收起箭头。',
+          value: '设置…',
+          info: {
+            how: '在“设置 › 常规 › 标题栏与标签页”里改；关掉标题的栅栏只剩图标，右键仍能打开菜单。',
+          },
+        },
+        {
+          key: 'theme', icon: 'i-sun-moon', kind: 'theme', name: '明暗外观',
+          desc: '浅色、深色，或跟随 Windows。',
+          info: {
+            how: '在这里直接选；“跟随 Windows”随系统的浅色 / 深色设置切换。',
+          },
+        },
+        {
+          key: 'autostart', icon: 'i-power', name: '开机启动',
+          desc: '登录 Windows 后自动运行 YuuDesk。',
+          info: {
+            how: '打开后，Windows 的“设置 › 应用 › 启动”里也会显示 YuuDesk。',
+          },
+        },
+      ],
+    },
+    {
+      key: 'essential', name: '必要', title: '第二层 · 必要',
+      features: [
+        {
+          key: 'rules.keepUpdated', icon: 'i-sort', name: '新文件自动归类',
+          desc: '下载或新建的文件自动进入对应的栅栏。',
+          info: {
+            how: '打开后新文件立刻归位；已经放错位置的，按“一键智能整理”一次性收好。',
+          },
+        },
+        {
+          key: 'inboxFence', icon: 'i-inbox', name: '未归类文件收件箱',
+          desc: '没有规则匹配的文件集中到一个“Inbox”栅栏。',
+          info: {
+            how: '打开后它就是一个普通栅栏，可以拖动、收起、改名。',
+          },
+        },
+        {
+          key: 'folderPortal', icon: 'i-folder', action: true,
+          name: '文件夹门户',
+          desc: '把真实的文件夹放到桌面上，内容随时保持同步。',
+          value: '添加…',
+          info: {
+            how: '点这里选一个文件夹；托盘菜单和栅栏菜单的“在桌面显示文件夹”也能添加。',
+          },
+        },
+        {
+          key: 'tabbedFences', icon: 'i-tabs', action: true,
+          name: '标签页栅栏',
+          desc: '把一个栅栏拖到另一个的标题上，合成标签页。',
+          value: '设置…',
+          info: {
+            how: '抓住标题拖到另一个栅栏的标题上松手；拖一个标签离开就变回独立栅栏。标签栏的位置和悬停切换在“设置 › 常规 › 标题栏与标签页”里。',
+          },
+        },
+        {
+          key: 'rollUp.hoverPeek', icon: 'i-roll', name: '收起与悬停展开',
+          desc: '收起成一行标题，鼠标停留时自动展开。',
+          info: {
+            how: '双击标题收起或展开，点标题右边的箭头也可以。',
+          },
+        },
+        {
+          key: 'spacePreview', icon: 'i-preview', name: '空格键速览',
+          desc: '选中图标按空格，不打开程序就能看内容。',
+          info: {
+            how: '点选图标后按空格打开，再按空格或 Esc 关闭；方向键换图标时预览跟着换。',
+          },
+        },
+        {
+          key: 'quickScreenshot', icon: 'i-camera', action: true,
+          name: '快速截图',
+          desc: '截取屏幕上的一块、一个窗口或整屏。',
+          value: '截图',
+          info: {
+            how: '点这里，或按 Windows 自己的截图快捷键 Win+Shift+S。',
+          },
+        },
+      ],
+    },
+    {
+      key: 'advanced', name: '高级', title: '第三层 · 高级',
+      features: [
+        {
+          key: 'autoSaveLayout', icon: 'i-history', name: '自动保存布局',
+          desc: '批量改动之前，自动留一份快照。',
+          info: {
+            how: '打开后不用管它；要看快照或恢复，去“设置 › 布局与备份 › 布局快照”。',
+          },
+        },
+        {
+          key: 'tools.enabled', icon: 'i-widgets', name: '桌面小组件',
+          desc: '便签、时钟、番茄钟、日历、系统状态、剪贴板历史。',
+          info: {
+            how: '在“设置 › 小工具”里逐个安装或添加；托盘和栅栏菜单的“新建小工具”也能直接加。',
+          },
+        },
+        {
+          key: 'perDesktopFences', icon: 'i-desktops', name: '每个虚拟桌面一套栅栏',
+          desc: '每个 Windows 虚拟桌面有自己的栅栏。',
+          info: {
+            how: '打开后新建的栅栏只属于当前虚拟桌面；已有的栅栏在它自己的菜单里选“在哪个虚拟桌面显示”。',
+          },
+        },
+        {
+          key: 'tools.dialogJump', icon: 'i-jump', name: '对话框跳转',
+          desc: '打开 / 保存对话框跳到刚才浏览的文件夹。',
+          info: {
+            how: '切换一下就行；在对话框里按 Ctrl+G 随时跳到上次用过的文件夹。',
+          },
+        },
+        {
+          key: 'iconTint', icon: 'i-tint', name: '液态玻璃与图标着色',
+          desc: '实时折射的玻璃，以及统一的图标色调。',
+          info: {
+            how: '玻璃在“设置 › 常规 › 主题风格”里选 Liquid Glass；图标着色打开后，鼠标进入栅栏时图标恢复原色。',
+          },
+        },
+      ],
+    },
+    {
+      key: 'premium', name: '高级（已解锁）', title: '第四层 · 高级（已解锁）',
+      badge: '已解锁',
+      features: [
+        {
+          key: 'vault', icon: 'i-vault', name: '私人保险箱',
+          desc: '给敏感的栅栏设一个本地密码。',
+          info: {
+            how: '在栅栏标题上右键选“设为私人保险箱…”，输入密码；锁定后输入同一个密码打开。',
+          },
+        },
+        {
+          key: 'smartFences', icon: 'i-smart', action: true,
+          name: '智能动态栅栏',
+          desc: '按条件自动显示文件，例如最近 7 天的下载。',
+          value: '新建…',
+          info: {
+            how: '点这里选一个模板，或者自己写条件；文件仍然在原处，栅栏只负责显示。',
+          },
+        },
+        {
+          key: 'multiPage', icon: 'i-pages', action: true,
+          name: '多页工作区',
+          desc: '在几套布局之间用快捷键切换。',
+          value: '管理…',
+          info: {
+            how: '打开“每个虚拟桌面一套栅栏”后，每个虚拟桌面就是一页；Win+Ctrl+左右键切换。',
+          },
+        },
+        {
+          key: 'backup', icon: 'i-backup', action: true,
+          name: '配置备份与恢复',
+          desc: '把配置、规则、快照导出成一个文件。',
+          value: '导入 / 导出…',
+          info: {
+            how: '点这里打开“设置 › 布局与备份”，里面有“导出…”“导入…”和每天的自动备份。',
+          },
+        },
+      ],
+    },
+  ];
+
+  let state = null;
+  // A switch's value: `settings` for most, the rule set (`rules.keepUpdated`) for that one.
+  const switchValue = path => {
+    if (!state) return false;
+    let at = path.startsWith('rules.') ? { rules: state.rules } : state.settings;
+    for (const part of path.split('.')) {
+      if (at == null) return false;
+      at = at[part];
+    }
+    return !!at;
+  };
+  const openDrawers = new Set();
+  const q = { text: '' };
+
+  const featureVisible = f => {
+    const text = q.text.trim().toLowerCase();
+    if (!text) return true;
+    const hay = [t(f.name), t(f.desc), f.name, f.desc].join(' ').toLowerCase();
+    return hay.includes(text);
+  };
+
+  // The small, well-known state of every switch the Hub owns.
+  const describeBool = (path, on) => {
+    if (!on) return t('关');
+    return t('开');
+  };
+
+  function drawSwitch(f, on, disabled) {
+    return `<button type="button" class="switch" role="switch" aria-checked="${on}" data-feature="${esc(f.key)}" ${disabled ? 'disabled' : ''} aria-label="${esc(t(f.name))}"></button>`;
+  }
+
+  function drawValue(f, label) {
+    return `<button type="button" class="button" data-action="${esc(f.key)}">${esc(t(label))}</button>`;
+  }
+
+  function drawChoice(f) {
+    const theme = state && state.settings && state.settings.theme || 'followWindowsMode';
+    const opts = [
+      ['followWindowsMode', t('跟随 Windows')],
+      ['light', t('浅色')],
+      ['dark', t('深色')],
+    ].map(([v, label]) => `<option value="${v}" ${v === theme ? 'selected' : ''}>${esc(label)}</option>`).join('');
+    return `<select data-choice="theme" aria-label="${esc(t(f.name))}">${opts}</select>`;
+  }
+
+  const VAULT = { box: null, chosen: null };
+
+  function vaultRow() {
+    const fences = (state && state.fences) || [];
+    const boxed = fences.filter(f => f && f.vault);
+    if (VAULT.box !== null && !boxed.some(f => f.id === VAULT.box)) VAULT.box = null;
+    const options = boxed.map(f =>
+      `<option value="${esc(f.id)}" ${f.id === VAULT.box ? 'selected' : ''}>${esc(f.title)}${f.vault.locked ? ' · ' + esc(t('已锁定')) : ''}</option>`).join('');
+    return `<div class="vault-controls">
+      ${boxed.length === 0
+        ? `<span class="value">${esc(t('还没有保险箱：先在栅栏标题上右键“设为私人保险箱…”'))}</span>`
+        : `<select data-choice="vault" aria-label="${esc(t('选择保险箱'))}">
+             <option value="">${esc(t('选择保险箱…'))}</option>${options}
+           </select>
+           <button type="button" class="button" data-vault="toggle">${esc(t('锁上 / 打开'))}</button>`}
+    </div>`;
+  }
+
+  function featureRow(f) {
+    const s = state && state.settings;
+    if (!s && !f.action && f.key !== 'vault') return '';
+    const on = f.key === 'vault'
+      ? !!(VAULT.box && ((state.fences || []).find(x => x.id === VAULT.box)?.vault?.locked === false))
+      : switchValue(f.key);
+    let control;
+    if (f.key === 'vault') control = vaultRow();
+    else if (f.kind === 'theme') control = drawChoice(f);
+    else if (f.action) control = drawValue(f, f.value);
+    else control = drawSwitch(f, on, false);
+    const open = openDrawers.has(f.key);
+    return `
+    <div class="panel glass rise" data-row="${esc(f.key)}">
+      <div class="row">
+        <svg class="icon glyph"><use href="#${esc(f.icon)}"/></svg>
+        <div class="label">
+          <div>
+            <div class="t">${esc(t(f.name))}</div>
+            <div class="hint">${esc(t(f.desc))}</div>
+          </div>
+          <button type="button" class="info-btn" data-info="${esc(f.key)}" aria-expanded="${open}"
+            aria-label="${esc(tf('{0} 的作用与用法', [t(f.name)]))}">i</button>
+        </div>
+        ${control}
+      </div>
+      <div class="drawer ${open ? 'open' : ''}" data-drawer="${esc(f.key)}">
+        ${open ? drawerBody(f) : ''}
+      </div>
+    </div>`;
+  }
+
+  // The drawer answers the command centre's two questions in one panel: the line under the
+  // feature says what it is, this one says how to use it and where to tune it further.
+  // The drawer answers the second question the command centre asks: how to use the feature
+  // and where to tune it further. The line under its name already says what it does.
+  function drawerBody(f) {
+    const i = f.info;
+    return `
+      <h4>${esc(t('用法'))}</h4>
+      <p>${esc(t(i.how))}</p>
+`;
+  }
+
+  function render() {
+    const scroller = $('scroller');
+    scroller.innerHTML = TIERS.map(tier => {
+      const rows = tier.features.filter(featureVisible).map(featureRow).join('');
+      if (!rows) return '';
+      const badge = tier.badge ? `<span class="badge">${esc(t(tier.badge))}</span>` : '';
+      return `<section class="tier ${tier.badge ? 'premium' : ''}" data-tier="${tier.key}">
+        <div class="tier-head"><span class="n">${esc(t(tier.name))}</span><span class="t">${esc(t(tier.title))}</span>${badge}</div>
+        ${rows}
+      </section>`;
+    }).join('');
+    // The switch and the ⓘ of one feature keep their drawer open across a redraw.
+    $('findBox').classList.toggle('hidden', false);
+    bind();
+  }
+
+  function bind() {
+    document.querySelectorAll('[data-feature]').forEach(el => {
+      el.onclick = () => send({ type: 'toggle', feature: el.dataset.feature });
+    });
+    document.querySelectorAll('[data-info]').forEach(el => {
+      el.onclick = () => {
+        const k = el.dataset.info;
+        if (openDrawers.has(k)) openDrawers.delete(k); else openDrawers.add(k);
+        render();
+        const row = document.querySelector(`[data-row="${CSS.escape(k)}"]`);
+        row && row.scrollIntoView({ block: 'nearest' });
+        const again = document.querySelector(`[data-info="${CSS.escape(k)}"]`);
+        again && again.focus();
+      };
+      el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); } };
+    });
+    document.querySelectorAll('select[data-choice]').forEach(el => {
+      el.onchange = () => send({ type: 'value', feature: el.dataset.choice, value: el.value });
+    });
+    document.querySelectorAll('[data-action]').forEach(el => {
+      el.onclick = () => send({ type: 'action', name: el.dataset.action });
+    });
+    document.querySelectorAll('[data-vault]').forEach(el => {
+      el.onclick = () => send({ type: 'vaultToggle', fence: VAULT.box });
+    });
+    const vaultPick = document.querySelector('select[data-choice="vault"]');
+    if (vaultPick) vaultPick.onchange = () => { VAULT.box = vaultPick.value || null; render(); };
+  }
+
+  function toast(text, error) {
+    const el = $('toast');
+    el.textContent = text;
+    el.classList.toggle('error', !!error);
+    el.classList.add('show');
+    clearTimeout(toast.timer);
+    toast.timer = setTimeout(() => el.classList.remove('show'), 3200);
+  }
+
+  // The host's messages: the state, a toast of what a switch did, the notification that a
+  // private box needs its password (the host's own password window does the talking), and the
+  // results of the actions that open something.
+  if (wv) wv.addEventListener('message', e => {
+    const m = e.data;
+    if (m.type === 'state') {
+      state = m;
+      document.documentElement.classList.add('ready');
+      if (m.themeMode) document.documentElement.classList.toggle('light', m.themeMode === 'light');
+      if (m.accent) {
+        document.documentElement.style.setProperty('--accent', m.accent);
+        document.documentElement.style.setProperty('--accent-hover', m.accent);
+      }
+      const where = m.where || '';
+      $('where').textContent = where ? t(where) : '';
+      $('note').textContent = m.shortcut
+        ? tf('快捷键 {0}', [m.shortcut])
+        : t('没有快捷键');
+      $('pin').title = m.desktopShortcut ? t('从桌面移除快捷方式') : t('把快捷方式固定到桌面');
+      // The name of the page's title: the Hub is the PecoFence Shortcut.
+      document.title = t('YuuDesk 快捷面板');
+      render();
+      requestAnimationFrame(() => document.documentElement.classList.add('shown'));
+      send({ type: 'drawn' });
+    } else if (m.type === 'toast') {
+      toast(t(m.text || ''), !!m.error);
+    } else if (m.type === 'featureState') {
+      // A switch whose effect the page cannot draw from `settings` alone (an action): the
+      // host says what happened.
+      toast(t(m.text || ''));
+    }
+  });
+
+  $('close').onclick = () => send({ type: 'close' });
+  $('pin').onclick = () => send({ type: 'action', name: 'desktopShortcut' });
+  $('openSettings').onclick = () => send({ type: 'action', name: 'openSettings' });
+  $('openPeek').onclick = () => send({ type: 'action', name: 'openPeek' });
+  $('find').addEventListener('input', e => { q.text = e.target.value; render(); });
+  $('find').addEventListener('keydown', e => { if (e.key === 'Escape') { $('find').value = ''; q.text = ''; render(); send({ type: 'close' }); } });
+  addEventListener('keydown', e => {
+    if (e.key === 'Escape' && document.activeElement !== $('find')) send({ type: 'close' });
+  });
+
+  send({ type: 'ready' });
+})();
+</script>
+</body>
+</html>

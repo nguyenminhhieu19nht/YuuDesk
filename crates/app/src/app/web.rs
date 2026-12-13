@@ -135,8 +135,7 @@ impl App {
             ),
             // The browser of the WebView2 already started stays until PecoFence quits.
             Stop::OldWebView2 => (
-                i18n::text("这个插件需要更新 WebView2。更新以后，请重新启动 PecoFence。")
-                    .to_string(),
+                i18n::text("这个插件需要更新 WebView2。更新以后，请重新启动 YuuDesk。").to_string(),
                 true,
             ),
             Stop::Failed(f) => {

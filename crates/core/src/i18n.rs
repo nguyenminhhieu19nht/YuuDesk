@@ -8,64 +8,44 @@ use std::collections::HashMap;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU8, Ordering};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
 pub enum Language {
-    #[default]
     #[serde(rename = "system")]
     System,
-    #[serde(rename = "zh-CN")]
-    SimplifiedChinese,
+    #[default]
     #[serde(rename = "en")]
     English,
-    #[serde(rename = "ja")]
-    Japanese,
-    #[serde(rename = "zh-TW")]
-    TraditionalChinese,
-    #[serde(rename = "ko")]
-    Korean,
-    #[serde(rename = "de")]
-    German,
-    #[serde(rename = "fr")]
-    French,
-    #[serde(rename = "es")]
-    Spanish,
-    #[serde(rename = "pt-BR")]
-    Portuguese,
-    #[serde(rename = "ru")]
-    Russian,
-    #[serde(rename = "it")]
-    Italian,
-    #[serde(rename = "tr")]
-    Turkish,
+    #[serde(rename = "vi")]
+    Vietnamese,
+    #[serde(rename = "zh-CN")]
+    SimplifiedChinese,
+}
+
+/// Any other tag (a configuration saved before the app shipped these three catalogs, e.g.
+/// `ja` or `de`) reads through `from_locale` instead of failing the whole configuration;
+/// `"system"` stays itself. Chinese tags (`zh-CN`, `zh-TW`, …) read as Simplified Chinese.
+impl<'de> Deserialize<'de> for Language {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let tag = String::deserialize(deserializer)?;
+        Ok(match tag.as_str() {
+            "system" => Self::System,
+            _ => Self::from_locale(&tag),
+        })
+    }
 }
 
 impl Language {
-    /// Existing configurations were Chinese-only; preserve their UI until changed.
+    /// A configuration without a `language` keeps the default, English.
     pub fn legacy_default() -> Self {
-        Self::SimplifiedChinese
+        Self::English
     }
 
     pub fn from_locale(locale: &str) -> Self {
         let locale = locale.to_ascii_lowercase().replace('_', "-");
         match locale.split('-').next().unwrap_or("") {
-            "zh" if locale.contains("hant")
-                || locale.ends_with("-tw")
-                || locale.ends_with("-hk")
-                || locale.ends_with("-mo") =>
-            {
-                Self::TraditionalChinese
-            }
             "zh" => Self::SimplifiedChinese,
-            "ja" => Self::Japanese,
-            "ko" => Self::Korean,
-            "de" => Self::German,
-            "fr" => Self::French,
-            "es" => Self::Spanish,
-            "pt" => Self::Portuguese,
-            "ru" => Self::Russian,
-            "it" => Self::Italian,
-            "tr" => Self::Turkish,
+            "vi" => Self::Vietnamese,
             _ => Self::English,
         }
     }
@@ -81,18 +61,9 @@ impl Language {
     pub fn tag(self) -> &'static str {
         match self {
             Self::System => "system",
-            Self::SimplifiedChinese => "zh-CN",
             Self::English => "en",
-            Self::Japanese => "ja",
-            Self::TraditionalChinese => "zh-TW",
-            Self::Korean => "ko",
-            Self::German => "de",
-            Self::French => "fr",
-            Self::Spanish => "es",
-            Self::Portuguese => "pt-BR",
-            Self::Russian => "ru",
-            Self::Italian => "it",
-            Self::Turkish => "tr",
+            Self::Vietnamese => "vi",
+            Self::SimplifiedChinese => "zh-CN",
         }
     }
 }
@@ -101,47 +72,20 @@ impl Language {
 // the persisted/system language before it creates default fences or any windows.
 static ACTIVE: AtomicU8 = AtomicU8::new(0);
 static ENGLISH: OnceLock<HashMap<String, String>> = OnceLock::new();
-static JAPANESE: OnceLock<HashMap<String, String>> = OnceLock::new();
-static TRADITIONAL: OnceLock<HashMap<String, String>> = OnceLock::new();
-static KOREAN: OnceLock<HashMap<String, String>> = OnceLock::new();
-static GERMAN: OnceLock<HashMap<String, String>> = OnceLock::new();
-static FRENCH: OnceLock<HashMap<String, String>> = OnceLock::new();
-static SPANISH: OnceLock<HashMap<String, String>> = OnceLock::new();
-static PORTUGUESE: OnceLock<HashMap<String, String>> = OnceLock::new();
-static RUSSIAN: OnceLock<HashMap<String, String>> = OnceLock::new();
-static ITALIAN: OnceLock<HashMap<String, String>> = OnceLock::new();
-static TURKISH: OnceLock<HashMap<String, String>> = OnceLock::new();
+static VIETNAMESE: OnceLock<HashMap<String, String>> = OnceLock::new();
 
 pub const SUPPORTED: &[Language] = &[
-    Language::SimplifiedChinese,
-    Language::TraditionalChinese,
     Language::English,
-    Language::Japanese,
-    Language::Korean,
-    Language::German,
-    Language::French,
-    Language::Spanish,
-    Language::Portuguese,
-    Language::Russian,
-    Language::Italian,
-    Language::Turkish,
+    Language::Vietnamese,
+    Language::SimplifiedChinese,
 ];
 
 pub fn set_language(language: Language) {
     ACTIVE.store(
         match language {
-            Language::English | Language::System => 1,
-            Language::Japanese => 2,
-            Language::SimplifiedChinese => 0,
-            Language::TraditionalChinese => 3,
-            Language::Korean => 4,
-            Language::German => 5,
-            Language::French => 6,
-            Language::Spanish => 7,
-            Language::Portuguese => 8,
-            Language::Russian => 9,
-            Language::Italian => 10,
-            Language::Turkish => 11,
+            Language::Vietnamese => 1,
+            Language::SimplifiedChinese => 2,
+            Language::English | Language::System => 0,
         },
         Ordering::Relaxed,
     );
@@ -149,33 +93,17 @@ pub fn set_language(language: Language) {
 
 pub fn language() -> Language {
     match ACTIVE.load(Ordering::Relaxed) {
-        1 => Language::English,
-        2 => Language::Japanese,
-        3 => Language::TraditionalChinese,
-        4 => Language::Korean,
-        5 => Language::German,
-        6 => Language::French,
-        7 => Language::Spanish,
-        8 => Language::Portuguese,
-        9 => Language::Russian,
-        10 => Language::Italian,
-        11 => Language::Turkish,
-        _ => Language::SimplifiedChinese,
+        1 => Language::Vietnamese,
+        2 => Language::SimplifiedChinese,
+        _ => Language::English,
     }
 }
 
 pub fn catalog(language: Language) -> &'static HashMap<String, String> {
     let (slot, source) = match language {
-        Language::Japanese => (&JAPANESE, include_str!("../../../locales/ja.json")),
-        Language::TraditionalChinese => (&TRADITIONAL, include_str!("../../../locales/zh-TW.json")),
-        Language::Korean => (&KOREAN, include_str!("../../../locales/ko.json")),
-        Language::German => (&GERMAN, include_str!("../../../locales/de.json")),
-        Language::French => (&FRENCH, include_str!("../../../locales/fr.json")),
-        Language::Spanish => (&SPANISH, include_str!("../../../locales/es.json")),
-        Language::Portuguese => (&PORTUGUESE, include_str!("../../../locales/pt-BR.json")),
-        Language::Russian => (&RUSSIAN, include_str!("../../../locales/ru.json")),
-        Language::Italian => (&ITALIAN, include_str!("../../../locales/it.json")),
-        Language::Turkish => (&TURKISH, include_str!("../../../locales/tr.json")),
+        Language::Vietnamese => (&VIETNAMESE, include_str!("../../../locales/vi.json")),
+        // The Simplified-Chinese source strings are the keys; its bare text needs no catalog,
+        // so it falls back to the English one (which has every key).
         _ => (&ENGLISH, include_str!("../../../locales/en.json")),
     };
     slot.get_or_init(|| serde_json::from_str(source).expect("validated translation catalog"))
@@ -283,7 +211,7 @@ mod tests {
         assert_eq!(han_for("zh-TW"), ("zh-TW", "Microsoft JhengHei UI"));
         assert_eq!(han_for("ja"), ("ja-JP", "Yu Gothic UI"));
         assert_eq!(han_for("ko"), ("ko-KR", "Malgun Gothic"));
-        for other in ["en", "de", "fr", "es", "pt-BR", "ru", "it", "tr", ""] {
+        for other in ["en", "vi", "", "de"] {
             assert_eq!(han_for(other), ("zh-CN", "Microsoft YaHei UI"), "{other}");
         }
     }
@@ -296,12 +224,12 @@ mod tests {
             Some("Programs")
         );
         assert_eq!(
-            retranslated_in(Language::SimplifiedChinese, "Folders", &keys),
-            Some("文件夹")
+            retranslated_in(Language::SimplifiedChinese, "Programs", &keys),
+            Some("程序")
         );
         assert_eq!(
-            retranslated_in(Language::Japanese, "Files and documents", &keys),
-            Some(text_in(Language::Japanese, "文件与文档"))
+            retranslated_in(Language::Vietnamese, "Programs", &keys),
+            Some(text_in(Language::Vietnamese, "程序"))
         );
         // Already in the language, or a name the user chose: left alone.
         assert_eq!(retranslated_in(Language::English, "Programs", &keys), None);
@@ -311,20 +239,24 @@ mod tests {
 
     #[test]
     fn resolves_ui_language_and_falls_back_to_english() {
-        assert_eq!(Language::System.resolve("ja-JP"), Language::Japanese);
+        assert_eq!(Language::System.resolve("vi-VN"), Language::Vietnamese);
         assert_eq!(
             Language::System.resolve("zh-CN"),
             Language::SimplifiedChinese
         );
-        assert_eq!(Language::System.resolve("de-DE"), Language::German);
-        assert_eq!(Language::System.resolve("it-IT"), Language::Italian);
-        assert_eq!(Language::System.resolve("tr-TR"), Language::Turkish);
-        assert_eq!(Language::System.resolve("ar-SA"), Language::English);
+        for other in ["ja-JP", "de-DE", "it-IT", "tr-TR", "ar-SA"] {
+            assert_eq!(
+                Language::System.resolve(other),
+                Language::English,
+                "{other}"
+            );
+        }
         assert_eq!(
             Language::System.resolve("zh-Hant-HK"),
-            Language::TraditionalChinese
+            Language::SimplifiedChinese
         );
-        assert_eq!(Language::Japanese.resolve("en-US"), Language::Japanese);
+        assert_eq!(Language::English.resolve("en-US"), Language::English);
+        assert_eq!(Language::Vietnamese.resolve("en-US"), Language::Vietnamese);
     }
 
     #[test]
@@ -337,7 +269,7 @@ mod tests {
     }
 
     #[test]
-    fn saved_languages_round_trip_and_old_settings_stay_chinese() {
+    fn saved_languages_round_trip_and_old_settings_stay_english() {
         let settings = crate::Settings::default();
         assert_eq!(settings.language, Language::System);
         for &language in SUPPORTED {
@@ -350,7 +282,33 @@ mod tests {
         let mut old = serde_json::to_value(&settings).unwrap();
         old.as_object_mut().unwrap().remove("language");
         let loaded: crate::Settings = serde_json::from_value(old).unwrap();
-        assert_eq!(loaded.language, Language::SimplifiedChinese);
+        assert_eq!(loaded.language, Language::English);
+        // A language this copy no longer ships reads as English; "system" stays itself,
+        // and Chinese tags read as Simplified Chinese.
+        assert_eq!(
+            serde_json::from_str::<Language>("\"ja\"").unwrap(),
+            Language::English
+        );
+        assert_eq!(
+            serde_json::from_str::<Language>("\"de\"").unwrap(),
+            Language::English
+        );
+        assert_eq!(
+            serde_json::from_str::<Language>("\"zh-CN\"").unwrap(),
+            Language::SimplifiedChinese
+        );
+        assert_eq!(
+            serde_json::from_str::<Language>("\"zh-TW\"").unwrap(),
+            Language::SimplifiedChinese
+        );
+        assert_eq!(
+            serde_json::from_str::<Language>("\"vi\"").unwrap(),
+            Language::Vietnamese
+        );
+        assert_eq!(
+            serde_json::from_str::<Language>("\"system\"").unwrap(),
+            Language::System
+        );
         assert_eq!(text_in(Language::English, "不存在的消息"), "不存在的消息");
     }
 
@@ -362,18 +320,20 @@ mod tests {
         );
         assert_eq!(text_in(Language::English, "新建\x04文件夹"), "Folder");
         assert_eq!(text_in(Language::English, "文件夹"), "Folders");
+        assert_eq!(text_in(Language::Vietnamese, "新建\x04文件夹"), "Thư mục");
+        assert_eq!(text_in(Language::Vietnamese, "文件夹"), "Thư mục");
         assert_eq!(text_in(Language::English, "测试\x04不存在"), "不存在");
     }
 
     /// The button of the last first-start tip opens the manual. "Manual" alone also reads as
-    /// "by hand" in English, Spanish, Portuguese, French and Italian: there the button says
-    /// what it does. Simplified Chinese keeps 使用手册.
+    /// "by hand" in English: there the button says what it does. Simplified Chinese keeps
+    /// 使用手册.
     #[test]
     fn the_last_tips_button_says_that_it_opens_the_manual() {
         let key = "小技巧\x04使用手册";
         assert_eq!(text_in(Language::SimplifiedChinese, key), "使用手册");
         assert_eq!(text_in(Language::English, key), "Open the manual");
-        for tag in ["en", "es", "pt-BR", "fr", "it"] {
+        for tag in ["en", "vi"] {
             let language = SUPPORTED.iter().copied().find(|l| l.tag() == tag);
             let language = language.unwrap_or_else(|| panic!("{tag}"));
             let (button, noun) = (text_in(language, key), text_in(language, "使用手册"));
@@ -593,26 +553,13 @@ mod tests {
 
     /// One kind of quotation mark per language: a card that names a fence in “ ” above a
     /// button named in 「 」 reads as two programs. The source strings (Simplified Chinese)
-    /// are the catalogs' keys.
+    /// are the catalogs' keys. English and Vietnamese both quote “ ”.
     #[test]
     fn each_language_uses_one_kind_of_quotation_marks() {
         // The marks a language's strings do not use.
-        let foreign = |language: Language| -> &'static [char] {
-            match language {
-                Language::Japanese | Language::TraditionalChinese => &['“', '”', '‘'],
-                Language::German => &['「', '」', '«', '»', '‘'],
-                Language::French | Language::Spanish | Language::Russian | Language::Italian => {
-                    &['「', '」', '“', '”', '‘']
-                }
-                // English, Korean, Portuguese and the Simplified Chinese source: “ ”.
-                _ => &['「', '」', '«', '»', '‘', '„'],
-            }
-        };
+        let foreign: &[char] = &['「', '」', '«', '»', '‘', '„'];
         for source in catalog(Language::English).keys() {
-            let odd: Vec<char> = source
-                .chars()
-                .filter(|c| foreign(Language::SimplifiedChinese).contains(c))
-                .collect();
+            let odd: Vec<char> = source.chars().filter(|c| foreign.contains(c)).collect();
             assert!(odd.is_empty(), "zh-CN: {odd:?} in {source}");
         }
         for &language in SUPPORTED {
@@ -620,10 +567,7 @@ mod tests {
                 continue;
             }
             for (source, value) in catalog(language) {
-                let odd: Vec<char> = value
-                    .chars()
-                    .filter(|c| foreign(language).contains(c))
-                    .collect();
+                let odd: Vec<char> = value.chars().filter(|c| foreign.contains(c)).collect();
                 assert!(
                     odd.is_empty(),
                     "{}: {odd:?} in {value} ({source})",

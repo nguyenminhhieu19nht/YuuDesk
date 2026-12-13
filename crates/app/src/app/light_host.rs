@@ -192,10 +192,10 @@ impl AppHost {
         });
         self.jobs
             .lock()
-            .map_err(|_| "PecoFence is closing")?
+            .map_err(|_| "YuuDesk is closing")?
             .push(job);
         window::post_message(self.control(), WM_APP_COMMAND, 0, 0);
-        rx.recv().map_err(|_| "PecoFence is closing".to_string())?
+        rx.recv().map_err(|_| "YuuDesk is closing".to_string())?
     }
 
     /// The plugin's data folder, `<config>\plugins-data\<id>`.
@@ -215,7 +215,7 @@ impl AppHost {
         bytes: u64,
         write: impl FnOnce(&Path) -> Result<T, String>,
     ) -> Result<T, String> {
-        let _writing = self.writing.lock().map_err(|_| "PecoFence is closing")?;
+        let _writing = self.writing.lock().map_err(|_| "YuuDesk is closing")?;
         let dir = self.data_dir(fence)?;
         std::fs::create_dir_all(&dir).map_err(io)?;
         Self::room(&dir, file, bytes)?;
@@ -968,7 +968,7 @@ pub(super) fn forbidden_places(data: &Path) -> folder_write::Forbidden {
     below.extend(home.as_ref().map(|h| (real(&h.join("AppData")), "AppData")));
     let exe = std::env::current_exe().ok();
     for own in [data.parent(), exe.as_deref().and_then(Path::parent)] {
-        below.extend(own.map(|p| (real(p), "PecoFence's own folder")));
+        below.extend(own.map(|p| (real(p), "YuuDesk's own folder")));
     }
     let mut itself = Vec::new();
     if let Some(h) = &home {
@@ -1742,10 +1742,10 @@ mod tests {
         assert!(why(&format!(r"{local}\PecoFence\a.txt")).contains("AppData"));
         let windows = std::env::var("SystemRoot").unwrap();
         assert!(why(&format!(r"{windows}\Temp\a.txt")).contains("Windows"));
-        assert!(why(r"C:\pf-no-such\config\x.txt").contains("PecoFence's own"));
+        assert!(why(r"C:\pf-no-such\config\x.txt").contains("YuuDesk's own"));
         let exe = std::env::current_exe().unwrap();
         let beside = exe.with_file_name("a.txt");
-        assert!(why(&beside.to_string_lossy()).contains("PecoFence's own"));
+        assert!(why(&beside.to_string_lossy()).contains("YuuDesk's own"));
         let me = std::env::var("COMPUTERNAME").unwrap();
         for unc in [
             r"\\localhost\C$\x\a.txt".to_string(),

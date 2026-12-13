@@ -111,6 +111,29 @@ pub enum Command {
         #[command(subcommand)]
         cmd: WindowsDesktopCmd,
     },
+    /// PecoFence Shortcut (the Quick Control Hub window)
+    Hub {
+        #[command(subcommand)]
+        cmd: HubCmd,
+    },
+    /// Private boxes: lock, unlock, set or remove a fence's password
+    Vault {
+        #[command(subcommand)]
+        cmd: VaultCmd,
+    },
+    /// Deterministic Auto-Organizer (no AI): file desktop items into the best fence, sort each
+    /// fence, fit and align the fences on an even grid and gather the widget fences
+    #[command(
+        after_help = "Example: pecofence-cli organize --all\n         pecofence-cli organize --sort-apps\n\nAlways saves a `before-auto-organize` snapshot first: `snapshot restore <id>` or Ctrl+Z puts it back."
+    )]
+    Organize {
+        /// Run every step: route items, sort, fit, align, gather widgets
+        #[arg(long, conflicts_with = "sort_apps")]
+        all: bool,
+        /// Only file apps and files into the best fence; leaves every fence where it is
+        #[arg(long)]
+        sort_apps: bool,
+    },
     /// Stream desktop events as JSON lines (item added/removed/moved, fence created/deleted/changed) until Ctrl+C
     #[command(
         after_help = "Example: pecofence-cli watch --fence inbox --once\n         pecofence-cli watch --events item.added,item.moved\n\nEach line is an EventDto (`describe --schema EventDto`); a heartbeat arrives every 30 s on a quiet\nstream and is hidden unless --heartbeat. Typical use: a script waits with --once, then runs a batch."
@@ -318,6 +341,14 @@ pub enum FenceCmd {
         /// Apply to every fence (one call per fence; hosted tabs are skipped)
         #[arg(long)]
         all: bool,
+        /// Apply to these fences only: comma-separated ids, id prefixes or exact titles
+        #[arg(
+            long,
+            value_name = "ID,...",
+            value_delimiter = ',',
+            conflicts_with = "all"
+        )]
+        fences: Vec<String>,
         /// Treat VALUE as a string even if it parses as JSON (e.g. title 2024)
         #[arg(long)]
         string: bool,
@@ -672,6 +703,58 @@ pub enum WindowsDesktopCmd {
     End,
 }
 
+#[derive(Subcommand, Debug)]
+pub enum HubCmd {
+    /// Show the PecoFence Shortcut (the Quick Control Hub)
+    #[command(after_help = "Example: pecofence-cli hub open")]
+    Open,
+    /// Show the Hub, or hide it when it is open
+    #[command(after_help = "Example: pecofence-cli hub toggle")]
+    Toggle,
+}
+
+#[derive(Subcommand, Debug)]
+pub enum VaultCmd {
+    /// Lock a private box fence: its contents are hidden until it is unlocked
+    #[command(after_help = "Example: pecofence-cli vault lock Vault")]
+    Lock {
+        /// Fence id or title
+        #[arg(help = FENCE_HELP)]
+        fence: String,
+    },
+    /// Unlock a private box fence with its password
+    #[command(
+        after_help = "Example: pecofence-cli vault unlock Vault --password secret\n         $env:PECOFENCE_PASSWORD='secret'; pecofence-cli vault unlock Vault\n\nThe password is never echoed back. --password on a shared machine can stay in the shell's history:\nthe environment variable is the quieter way."
+    )]
+    Unlock {
+        /// Fence id or title
+        #[arg(help = FENCE_HELP)]
+        fence: String,
+        /// The password (else the PECOFENCE_PASSWORD environment variable)
+        #[arg(long, value_name = "TEXT")]
+        password: Option<String>,
+    },
+    /// Make a fence a private box with this password, or change the password of one
+    #[command(
+        after_help = "Example: pecofence-cli vault set Vault --password secret\n         $env:PECOFENCE_PASSWORD='secret'; pecofence-cli vault set Vault"
+    )]
+    Set {
+        /// Fence id or title
+        #[arg(help = FENCE_HELP)]
+        fence: String,
+        /// The password (else the PECOFENCE_PASSWORD environment variable)
+        #[arg(long, value_name = "TEXT")]
+        password: Option<String>,
+    },
+    /// Make a fence an ordinary fence again; its password goes with the box
+    #[command(after_help = "Example: pecofence-cli vault remove Vault")]
+    Remove {
+        /// Fence id or title
+        #[arg(help = FENCE_HELP)]
+        fence: String,
+    },
+}
+
 /// `fence create` options that make a smart fence (智能栅栏).
 #[derive(Args, Debug, Default)]
 pub struct SmartArgs {
@@ -794,6 +877,22 @@ mod tests {
             }
             other => panic!("{other:?}"),
         }
+        // `--fences id1,id2` takes PROP VALUE for each, like --all.
+        let cli = parse(&["fence", "set", "--fences", "a,b", "layout", "list"]).unwrap();
+        match cli.command {
+            Command::Fence {
+                cmd: FenceCmd::Set {
+                    args, all, fences, ..
+                },
+            } => {
+                assert!(!all && fences == vec!["a", "b"]);
+                assert_eq!(
+                    split_set_args(&args, !fences.is_empty()).unwrap(),
+                    (None, "layout", "list")
+                );
+            }
+            other => panic!("{other:?}"),
+        }
         assert!(parse(&["fence", "set", "iconSize"]).is_err());
         assert!(parse(&["fence", "set", "a", "b", "c", "d"]).is_err());
         let two: Vec<String> = vec!["iconSize".into(), "48".into()];
@@ -838,7 +937,9 @@ mod tests {
         let cli = parse(&["fence", "set", "Work", "labelLines", "-1"]).unwrap();
         match cli.command {
             Command::Fence {
-                cmd: FenceCmd::Set { args, all, string },
+                cmd: FenceCmd::Set {
+                    args, all, string, ..
+                },
             } => {
                 assert_eq!(args, vec!["Work", "labelLines", "-1"]);
                 assert!(!all && !string);

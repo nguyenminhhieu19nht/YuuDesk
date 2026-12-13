@@ -88,7 +88,7 @@ impl DropSession for RemoteDrop {
             let pid = self.pid;
             tracing::info!(
                 pid,
-                "drop: the call into the helper was given up, PecoFence quits: the helper is ended, without a notice"
+                "drop: the call into the helper was given up, YuuDesk quits: the helper is ended, without a notice"
             );
         } else if of_the_call {
             let pid = self.pid;
@@ -112,7 +112,7 @@ impl Drop for RemoteDrop {
             return;
         };
         if window::quit_posted() {
-            shot.end("PecoFence quits");
+            shot.end("YuuDesk quits");
             return;
         }
         // Gone already, or a call did not come back: a handler of another program ended the

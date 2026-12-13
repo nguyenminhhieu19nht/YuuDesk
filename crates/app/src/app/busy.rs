@@ -148,7 +148,7 @@ impl App {
                 recycle_bin_ask_ms = bin_ask_time.as_millis() as u64,
                 shell_notices = %shell_notices,
                 threads_listed_ms,
-                "busy: PecoFence used the processor"
+                "busy: YuuDesk used the processor"
             );
         } else {
             tracing::debug!(

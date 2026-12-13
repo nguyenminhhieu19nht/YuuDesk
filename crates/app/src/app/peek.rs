@@ -56,6 +56,12 @@ pub(super) fn peek_hotkey_label(h: Hotkey) -> String {
     hotkey_keys(h).join("+")
 }
 
+/// The same for a shortcut of another window (the Hub's): the menu and the Hub's footer take
+/// the key names in the interface language.
+pub(crate) fn hotkey_label(h: Hotkey) -> String {
+    hotkey_keys(h).join("+")
+}
+
 /// The key names of `h` in the interface language, one per key cap.
 pub(super) fn hotkey_keys(h: Hotkey) -> Vec<String> {
     h.parts()
@@ -183,7 +189,7 @@ impl App {
                             && let Some(t) = &self.tray
                         {
                             t.show_info(
-                                "PecoFence",
+                                "YuuDesk",
                                 &pecofence_core::i18n::format(
                                     "“速览栅栏”改用 {1}：快捷键 {0} 已被系统或其他程序占用。",
                                     &[peek_hotkey_label(h), peek_hotkey_label(c)],
@@ -199,7 +205,7 @@ impl App {
                         && let Some(t) = &self.tray
                     {
                         t.show_info(
-                            "PecoFence",
+                            "YuuDesk",
                             pecofence_core::i18n::text(
                                 "“速览栅栏”的快捷键都被占用了，请从托盘菜单使用。",
                             ),

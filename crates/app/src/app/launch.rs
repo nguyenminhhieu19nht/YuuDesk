@@ -165,7 +165,7 @@ impl App {
             ],
         );
         tracing::info!(%fence, command, hotkey = %h, "plugin shortcut taken: tray notice shown");
-        tray.show_info("PecoFence", &text, false);
+        tray.show_info("YuuDesk", &text, false);
     }
 
     /// The settings page records a shortcut: the plugins' go until it ends.

@@ -43,6 +43,8 @@ pub mod style {
 
     pub const EX_NOACTIVATE: u32 = b::WS_EX_NOACTIVATE as u32;
     pub const EX_TOOLWINDOW: u32 = b::WS_EX_TOOLWINDOW as u32;
+    /// The window shows on the taskbar and Alt+Tab (a POPUP window does not by itself).
+    pub const EX_APPWINDOW: u32 = 0x0004_0000;
     pub const EX_NOREDIRECTIONBITMAP: u32 = b::WS_EX_NOREDIRECTIONBITMAP as u32;
     pub const EX_LAYERED: u32 = b::WS_EX_LAYERED as u32;
     pub const EX_TRANSPARENT: u32 = b::WS_EX_TRANSPARENT as u32;
@@ -87,6 +89,9 @@ pub struct ClassOptions {
     pub double_clicks: bool,
     /// Solid class background (COLORREF 0x00BBGGRR); `None` = no background painting.
     pub background: Option<u32>,
+    /// Windows' own drop shadow around the window (a framed window has one by itself; a
+    /// borderless POPUP such as the Hub does not, unless its class carries `CS_DROPSHADOW`).
+    pub drop_shadow: bool,
 }
 
 /// A registered window class; keep it alive while windows of this class exist.
@@ -100,6 +105,9 @@ impl WindowClass {
         let mut style = 0u32;
         if options.double_clicks {
             style |= CS_DBLCLKS as u32;
+        }
+        if options.drop_shadow {
+            style |= CS_DROPSHADOW as u32;
         }
         // SAFETY: the class struct is fully initialized and `name` outlives the call.
         unsafe {

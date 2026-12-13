@@ -61,6 +61,7 @@ impl MarqueeBand {
             ClassOptions {
                 double_clicks: false,
                 background: Some(0x00FF_FFFF),
+                drop_shadow: false,
             },
         )?;
         let make = || -> Result<Window> { window::create_click_through(&class, "marquee") };

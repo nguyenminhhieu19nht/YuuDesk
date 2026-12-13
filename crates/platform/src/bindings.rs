@@ -3642,6 +3642,7 @@ pub const CREATE_ALWAYS: i32 = 2;
 pub const CREATE_NO_WINDOW: i32 = 134217728;
 pub const CREATE_WAITABLE_TIMER_HIGH_RESOLUTION: i32 = 2;
 pub const CS_DBLCLKS: i32 = 8;
+pub const CS_DROPSHADOW: i32 = 131072;
 pub const CS_HREDRAW: i32 = 2;
 pub const CS_VREDRAW: i32 = 1;
 #[repr(C)]

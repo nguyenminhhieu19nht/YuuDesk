@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- PECOFENCE_LOCALE -->
+<script src="i18n.js"></script>
+<title>YuuDesk 速览</title>
+<style>
+  __DESIGN_TOKENS__
+  html, body { height: 100%; overflow: hidden; }
+  :root:not(.shown) body > * { opacity: 0; }
+  .pv { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; gap: 10px; padding: 14px; }
+
+  .pv-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .pv-head .name { font: 600 14px/18px var(--font-display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pv-head .kind { flex: none; font: 500 11px/14px var(--font-ui); color: var(--text3); }
+  .pv-head .spacer { flex: 1; }
+
+  .stage {
+    display: grid; place-items: center; overflow: hidden; border-radius: var(--radius-card);
+    background: var(--control); border: 1px solid var(--line); min-height: 0;
+  }
+  .stage img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
+  .stage pre {
+    margin: 0; width: 100%; height: 100%; overflow: auto; padding: 14px 16px;
+    font: 12.5px/19px var(--font-mono); white-space: pre-wrap; word-break: break-word;
+    color: var(--text); user-select: text;
+  }
+  .stage .plain { width: 100%; height: 100%; overflow: auto; padding: 14px 16px; font: 13px/20px var(--font-ui); color: var(--text); user-select: text; white-space: pre-wrap; }
+  .stage .none { text-align: center; color: var(--text3); font: 13px/20px var(--font-ui); padding: 24px; }
+
+  .meta { display: flex; flex-wrap: wrap; gap: 6px 18px; font: 11.5px/17px var(--font-ui); color: var(--text2); }
+  .meta b { font-weight: 600; color: var(--text3); font-size: 11px; }
+  .pv-foot { display: flex; align-items: center; gap: 8px; }
+  .pv-foot .hint { flex: 1; font: 11px/15px var(--font-ui); color: var(--text3); }
+</style>
+</head>
+<body>
+<div class="pv hub-canvas glass">
+  <header class="pv-head">
+    <span class="kind" id="kind"></span>
+    <span class="name" id="name"></span>
+    <span class="spacer"></span>
+    <button type="button" class="button" id="open" data-i18n="用默认程序打开">用默认程序打开</button>
+    <button type="button" class="icon-btn" id="close" title="Esc" aria-label="close" style="width:30px;height:30px;border:0;border-radius:6px;background:transparent;color:var(--text2);cursor:pointer">
+      <svg class="icon sm" width="16" height="16"><use href="#i-close"/></svg>
+    </button>
+  </header>
+  <div class="stage" id="stage"></div>
+  <div class="meta" id="meta"></div>
+  <footer class="pv-foot">
+    <span class="hint" data-i18n="再按空格或 Esc 关闭">再按空格或 Esc 关闭</span>
+    <span class="icon" style="color:var(--text3)" id="badge"></span>
+  </footer>
+</div>
+<script>
+(() => {
+  const wv = window.chrome && window.chrome.webview;
+  const send = m => wv && wv.postMessage(m);
+  const t = k => window.PecoFenceI18n ? window.PecoFenceI18n.text(k) : k;
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function show(m) {
+    const d = m.data || {};
+    $('name').textContent = d.name || '';
+    $('kind').textContent = d.kindLabel ? t(d.kindLabel) : '';
+    const stage = $('stage');
+    stage.innerHTML = '';
+    if (d.image) {
+      const img = new Image();
+      img.alt = d.name || '';
+      img.src = d.image;
+      stage.append(img);
+    } else if (d.text !== undefined && d.text !== null) {
+      const pre = document.createElement(d.code ? 'pre' : 'div');
+      pre.className = d.code ? '' : 'plain';
+      pre.textContent = d.text;
+      stage.append(pre);
+    } else {
+      const box = document.createElement('div');
+      box.className = 'none';
+      box.textContent = t(d.note || '这种文件没有内置预览，可以用默认程序打开。');
+      stage.append(box);
+    }
+    const meta = $('meta');
+    meta.innerHTML = (d.meta || []).map(([k, v]) => `<span><b>${esc(t(k))}</b> ${esc(v)}</span>`).join('');
+    $('open').disabled = !d.openable;
+  }
+
+  if (wv) wv.addEventListener('message', e => {
+    const m = e.data;
+    if (m.type === 'preview') {
+      document.documentElement.classList.toggle('light', !!m.light);
+      if (m.accent) document.documentElement.style.setProperty('--accent', m.accent);
+      show(m);
+      requestAnimationFrame(() => {
+        document.documentElement.classList.add('shown');
+        send({ type: 'drawn' });
+      });
+    }
+  });
+
+  $('close').onclick = () => send({ type: 'close' });
+  $('open').onclick = () => send({ type: 'open' });
+  addEventListener('keydown', e => {
+    if (e.key === 'Escape' || e.key === ' ') { e.preventDefault(); send({ type: 'close' }); }
+  });
+  send({ type: 'ready' });
+})();
+</script>
+</body>
+</html>

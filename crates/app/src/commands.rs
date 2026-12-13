@@ -795,6 +795,30 @@ pub enum Command {
     CardKeysBack,
     /// Ctrl+Z in a fence (see `app/undo.rs`).
     Undo,
+    /// PecoFence Shortcut: show the Quick Control Hub's window; `toggle` hides it when it is
+    /// open already (`--shortcut`, the Hub's shortcut, the tray menu, `pecofence-cli hub`).
+    OpenHub {
+        toggle: bool,
+    },
+    /// JSON message from the Hub's page.
+    HubMessage(String),
+    /// The private box's password window answered: `VaultPrompt::Done` carries the fence and
+    /// whether what was typed opened it.
+    VaultAnswered {
+        fence: FenceId,
+        password: Option<String>,
+        unlock: bool,
+    },
+    /// JSON message from the Space preview's page.
+    PreviewMessage(String),
+    /// Show the preview of the focused item of `fence` (Space), or close the open one when it
+    /// shows the same item.
+    SpacePreview {
+        fence: FenceId,
+    },
+    /// `rules.keepUpdated` (the rules' master switch) was flipped in the Hub: it lives beside
+    /// the settings, so the whole rule set goes through the road the settings page uses.
+    RulesKeepUpdated(bool),
 }
 
 #[derive(Clone)]

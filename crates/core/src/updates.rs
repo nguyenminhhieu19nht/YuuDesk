@@ -29,9 +29,7 @@ pub fn site_update_url() -> String {
 /// The site's download section in the UI language `ui_language`; English is at the site root.
 pub fn site_download_page(ui_language: &str) -> String {
     match ui_language {
-        "zh-CN" | "zh-TW" | "ja" | "ko" | "de" | "fr" | "es" | "it" | "pt-BR" | "ru" => {
-            format!("{SITE}{ui_language}/#download")
-        }
+        "vi" => format!("{SITE}{ui_language}/#download"),
         _ => format!("{SITE}#download"),
     }
 }
@@ -173,14 +171,13 @@ pub fn shorten(text: &str, max_chars: usize) -> String {
 pub const RAW_BASE: &str = "https://raw.githubusercontent.com/";
 
 /// The Store notes of release `version` for the UI language `ui_language` (the files of
-/// `docs/store/v2-i18n`; English is `en-US`); None for a language without a file.
+/// `docs/store/v2-i18n`); English is `en.json`, Vietnamese `vi.json`, Simplified Chinese
+/// `zh-CN.json`, and a language that ships no notes reads the English ones.
 pub fn store_notes_url(raw_base: &str, version: &str, ui_language: &str) -> Option<String> {
     let file = match ui_language {
-        "en" => "en-US",
-        "zh-CN" | "zh-TW" | "ja" | "ko" | "de" | "fr" | "es" | "it" | "pt-BR" | "ru" | "tr" => {
-            ui_language
-        }
-        _ => return None,
+        "vi" => "vi",
+        "zh-CN" => "zh-CN",
+        _ => "en",
     };
     Some(format!(
         "{raw_base}{REPOSITORY}/v{version}/docs/store/v2-i18n/{file}.json"
@@ -285,11 +282,13 @@ pub fn parse_site_update(
         ),
         size: file.zip,
     });
-    let store_line = file
-        .notes
-        .get(ui_language)
-        .map(|line| line.trim().to_string())
-        .filter(|line| !line.is_empty());
+    let nonempty = |lang: &str| {
+        file.notes
+            .get(lang)
+            .map(|line| line.trim().to_string())
+            .filter(|line| !line.is_empty())
+    };
+    let store_line = nonempty(ui_language).or_else(|| nonempty("en"));
     Ok(Release {
         version: file.version,
         page: site_download_page(ui_language),
@@ -463,8 +462,8 @@ mod tests {
     #[test]
     fn the_site_file_gives_the_release() {
         let json = r#"{"version":"0.3.4","setup":true,"page":"https://example.invalid/",
-            "notes":{"en":"Typing no longer stutters.","zh-CN":"输入中文不再卡顿。","de":"  "}}"#;
-        let release = parse_site_update(json, BASE, "zh-CN").unwrap();
+            "notes":{"en":"Typing no longer stutters.","vi":"Gõ tiếng Việt không còn giật.","de":"  "}}"#;
+        let release = parse_site_update(json, BASE, "vi").unwrap();
         assert_eq!(release.version, "0.3.4");
         assert_eq!(
             release.setup,
@@ -474,22 +473,31 @@ mod tests {
             })
         );
         // Not the file's page: the site's own download section in the UI language.
-        assert_eq!(release.page, "https://pecofence.jiang.jp/zh-CN/#download");
-        assert_eq!(release.store_line.as_deref(), Some("输入中文不再卡顿。"));
+        assert_eq!(release.page, "https://pecofence.jiang.jp/vi/#download");
+        assert_eq!(
+            release.store_line.as_deref(),
+            Some("Gõ tiếng Việt không còn giật.")
+        );
         let english = parse_site_update(json, BASE, "en").unwrap();
         assert_eq!(english.page, "https://pecofence.jiang.jp/#download");
         assert_eq!(
             english.store_line.as_deref(),
             Some("Typing no longer stutters.")
         );
-        // No line for the language (or an empty one): the card says something general.
+        // No line for the language (or an empty one): the card reads the English one.
         assert_eq!(
-            parse_site_update(json, BASE, "ja").unwrap().store_line,
-            None
+            parse_site_update(json, BASE, "de")
+                .unwrap()
+                .store_line
+                .as_deref(),
+            Some("Typing no longer stutters.")
         );
         assert_eq!(
-            parse_site_update(json, BASE, "de").unwrap().store_line,
-            None
+            parse_site_update(json, BASE, "ja")
+                .unwrap()
+                .store_line
+                .as_deref(),
+            Some("Typing no longer stutters.")
         );
         // A release without a setup, and versions that are none.
         let zip_only = parse_site_update(r#"{"version":"0.3.4"}"#, BASE, "en").unwrap();
@@ -529,15 +537,15 @@ mod tests {
             card_line("修好了卡顿。", "zh-CN", 110).as_deref(),
             Some("修好了卡顿。")
         );
-        // The notes are Simplified Chinese: not for a Traditional Chinese UI.
-        assert_eq!(card_line("修好了卡顿。", "zh-TW", 110), None);
+        // The notes are Simplified Chinese: none of the shipped UIs reads them.
+        assert_eq!(card_line("修好了卡顿。", "vi", 110), None);
         assert_eq!(card_line("修好了卡顿。", "en", 110), None);
         assert_eq!(card_line("Fixes the Peek.", "zh-CN", 110), None);
         assert_eq!(
             card_line("Fixes the Peek.", "en", 110).as_deref(),
             Some("Fixes the Peek.")
         );
-        assert_eq!(card_line("Fixes the Peek.", "de", 110), None);
+        assert_eq!(card_line("Fixes the Peek.", "vi", 110), None);
         let long = "PecoFence 0.3.2 lets the icons outside your fences stay wherever you put them on the desktop, adds smart fences";
         let cut = card_line(long, "en", 60).unwrap();
         assert!(
@@ -575,34 +583,33 @@ mod tests {
         assert_eq!(
             store_notes_url(RAW_BASE, "0.3.3", "en").as_deref(),
             Some(
-                "https://raw.githubusercontent.com/DayuanJiang/PecoFence/v0.3.3/docs/store/v2-i18n/en-US.json"
+                "https://raw.githubusercontent.com/DayuanJiang/PecoFence/v0.3.3/docs/store/v2-i18n/en.json"
             )
         );
         assert_eq!(
-            store_notes_url("http://127.0.0.1:8721/", "0.3.3", "zh-CN").as_deref(),
-            Some(
-                "http://127.0.0.1:8721/DayuanJiang/PecoFence/v0.3.3/docs/store/v2-i18n/zh-CN.json"
-            )
+            store_notes_url("http://127.0.0.1:8721/", "0.3.3", "vi").as_deref(),
+            Some("http://127.0.0.1:8721/DayuanJiang/PecoFence/v0.3.3/docs/store/v2-i18n/vi.json")
         );
-        assert_eq!(store_notes_url(RAW_BASE, "0.3.3", "system"), None);
+        // A language this copy no longer ships reads the English notes.
         assert_eq!(
             store_notes_url(RAW_BASE, "0.5.6", "tr").as_deref(),
             Some(
-                "https://raw.githubusercontent.com/DayuanJiang/PecoFence/v0.5.6/docs/store/v2-i18n/tr.json"
+                "https://raw.githubusercontent.com/DayuanJiang/PecoFence/v0.5.6/docs/store/v2-i18n/en.json"
             )
         );
+        assert!(store_notes_url(RAW_BASE, "0.3.3", "system").is_some());
     }
 
     /// Every display language has Store notes the update card can read: a language added to
-    /// `i18n::SUPPORTED` without its place in `store_notes_url`, or without its file in
-    /// `docs/store/v2-i18n`, showed the card's general sentence (Turkish, before 0.5.6 went out).
+    /// `i18n::SUPPORTED` without its file in `docs/store/v2-i18n` showed the card's general
+    /// sentence.
     #[test]
     fn every_display_language_has_store_notes_with_a_first_line() {
         let folder =
             std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/store/v2-i18n");
         for &language in crate::i18n::SUPPORTED {
             let tag = language.tag();
-            let url = store_notes_url(RAW_BASE, "0.5.6", tag)
+            let url = store_notes_url(RAW_BASE, "1.0.1-beta", tag)
                 .unwrap_or_else(|| panic!("no Store notes address for {tag}"));
             let name = url.rsplit('/').next().unwrap();
             // The files are read where the sources are (the dev box, CI); the test boxes get
@@ -616,6 +623,17 @@ mod tests {
                 store_notes_line(&json).is_some(),
                 "docs/store/v2-i18n/{name} has no first line under its heading"
             );
+        }
+        // The folder keeps no notes for a language the app does not show.
+        if folder.is_dir() {
+            let mut names: Vec<String> = std::fs::read_dir(&folder)
+                .unwrap()
+                .filter_map(|e| e.ok())
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .filter(|n| n.ends_with(".json"))
+                .collect();
+            names.sort();
+            assert_eq!(names, ["en.json", "vi.json", "zh-CN.json"]);
         }
     }
 }

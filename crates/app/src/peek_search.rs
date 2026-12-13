@@ -2154,14 +2154,16 @@ mod tests {
     /// The bottom bar names the Enter key in letters, like the keys beside it.
     #[test]
     fn the_bar_writes_enter_by_name() {
+        let enter = pecofence_core::i18n::text("键名\x04Enter");
+        let open = pecofence_core::i18n::text("打开");
         assert!(
-            bar_keys(true).starts_with("Enter 打开 "),
+            bar_keys(true).starts_with(&format!("{enter} {open} ")),
             "{}",
             bar_keys(true)
         );
         assert!(!bar_keys(true).contains('↵'));
         // A row without a file (an action row, 此电脑): only what works there.
-        assert_eq!(bar_keys(false), "Enter 打开");
+        assert_eq!(bar_keys(false), format!("{enter} {open}"));
     }
 
     fn rect(left: i32, top: i32, right: i32, bottom: i32) -> RECT {

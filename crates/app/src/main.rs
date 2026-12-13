@@ -32,6 +32,7 @@ mod share_log;
 mod shell_dialog;
 mod shell_host;
 mod shell_shot;
+mod shortcut;
 mod state;
 mod web_plugin;
 
@@ -135,6 +136,7 @@ fn parse_args() -> app::Args {
         exit_after_ms: value("--exit-after").and_then(|v| v.parse().ok()),
         dump_stats: has("--dump-stats"),
         open_settings: has("--open-settings"),
+        open_hub: has("--hub") || has("--shortcut"),
         portal: value("--portal"),
         test_script: value("--test-script"),
         instance: None,
@@ -315,13 +317,18 @@ fn install_panic_hook() {
 /// while one of its menus is open, and this process has nothing else to do. Not when that
 /// instance has only just started: two autostart entries (say the Store and the ZIP edition)
 /// race at logon, and the loser must not open Settings.
-fn show_running_settings(instance: Option<&str>) {
+fn show_running_settings(instance: Option<&str>, hub: bool) {
     use std::io::Write;
     use std::os::windows::fs::OpenOptionsExt;
     const SECURITY_IDENTIFICATION: u32 = 0x0001_0000;
     const STARTUP: std::time::Duration = std::time::Duration::from_secs(30);
     pecofence_platform::process::allow_foreground_handoff();
-    let request = pecofence_ipc::Request::new(pecofence_ipc::Method::SettingsOpenUi);
+    let method = if hub {
+        pecofence_ipc::Method::HubOpen
+    } else {
+        pecofence_ipc::Method::SettingsOpenUi
+    };
+    let request = pecofence_ipc::Request::new(method);
     let Ok(name) = pecofence_platform::pipe::ipc_pipe_name(instance) else {
         return;
     };
@@ -381,7 +388,10 @@ fn main() -> Result<()> {
         // package's own startup task, which comes 27 to 46 s after the sign-in task on a PC with
         // many startup programs, however long this instance has run by then.
         if std::env::args().len() == 1 && !pecofence_platform::store::started_by_startup_task() {
-            show_running_settings(instance.as_deref());
+            show_running_settings(instance.as_deref(), false);
+        } else if parse_args().open_hub {
+            // `PecoFence Shortcut.lnk` and the Hub's own shortcut: the running copy shows its Hub.
+            show_running_settings(instance.as_deref(), true);
         }
         return Ok(());
     };

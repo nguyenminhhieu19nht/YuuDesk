@@ -5,7 +5,11 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 
 const settingsUrl = new URL('../ui/settings.html', import.meta.url);
-const languageTags = ['en', 'ja', 'zh-TW', 'ko', 'de', 'fr', 'es', 'pt-BR', 'ru', 'it', 'tr'];
+// The host inlines the design tokens at `__DESIGN_TOKENS__` (settings_host.rs): serve the page
+// the way it ships, so a class the tokens already define cannot hide behind the placeholder.
+const designTokens = await readFile(new URL('../ui/design-tokens.css', import.meta.url), 'utf8');
+const readSettings = async () => (await readFile(settingsUrl, 'utf8')).replace('__DESIGN_TOKENS__', designTokens);
+const languageTags = ['en', 'vi'];
 const catalogs = Object.fromEntries(await Promise.all(languageTags.map(async language =>
   [language, JSON.parse(await readFile(new URL('../locales/' + language + '.json', import.meta.url), 'utf8'))])));
 const port = Number(process.env.PECOFENCE_UI_TEST_PORT || 43190);
@@ -1573,7 +1577,7 @@ async function runTests() {
   await test('A dragged slider keeps its row still and its tick labels apart in every window width and language', async () => {
     doc.querySelector('[data-page=fences]').click();
     change(doc, 'fenceSel', 'fence-a');
-    for (const language of ['en', 'ja', 'zh-TW', 'ko', 'de', 'fr', 'es', 'pt-BR', 'ru', 'it', 'tr']) {
+    for (const language of ['en', 'vi', 'zh-CN']) {
       change(doc, 'language', language); await settle();
       for (const [id, values] of [['fenceIconSize', ['52', '128', '24', '48']], ['fenceSpacing', ['4', '-12', '32', '0']]]) {
         const input = doc.getElementById(id), card = input.closest('.card');
@@ -2050,6 +2054,29 @@ async function runTests() {
     assert(toggle.classList.contains('on') && shown().join() === '开', 'Clicking the caption did not toggle the switch');
     toggle.click(); await settle();
     assert(!current().settings.autostart && shown().join() === '关', 'Caption did not follow the switch');
+  });
+  await test('A switch row draws no pill of its own and stays inside its card', async () => {
+    // `.switch` is the Hub's pill (design-tokens.css, inlined here): the Settings wrapper must
+    // not take it, or its track and knob paint over the On/Off caption.
+    doc.querySelector('[data-page=general]').click();
+    // The wrapper is whatever element holds the toggle, whatever it is called.
+    const rows = [...doc.querySelectorAll('.page.on .card .toggle')].filter(t => t.offsetWidth);
+    assert(rows.length, 'No switch rows found on the page');
+    for (const toggle of rows) {
+      const wrap = toggle.parentElement, w = frame.contentWindow, cs = w.getComputedStyle(wrap);
+      const bg = cs.backgroundColor.replace(/\s/g, '');
+      assert(bg === 'transparent' || bg === 'rgba(0,0,0,0)', 'The switch wrapper paints a track: ' + cs.backgroundColor);
+      assert(cs.display === 'flex' && cs.getPropertyValue('flex-shrink') === '0', 'Switch wrapper is not a fixed flex row');
+      assert(cs.width === 'auto' || parseFloat(cs.width) < toggle.offsetWidth + 60, 'Switch wrapper is a pill of its own: ' + cs.width);
+      const after = w.getComputedStyle(wrap, '::after');
+      assert(!after.content || after.content === 'none' || after.content === 'normal', 'Switch wrapper paints a knob: ' + after.content);
+      assert(cs.borderTopWidth === '0px' || cs.borderTopStyle === 'none', 'Switch wrapper draws a rim: ' + cs.borderTopWidth);
+      const card = toggle.closest('.card'), cardBox = card.getBoundingClientRect(), box = toggle.getBoundingClientRect();
+      const pad = parseFloat(w.getComputedStyle(card).paddingRight);
+      assert(box.right <= cardBox.right - pad + 1, 'The switch runs past the card padding: ' + (box.right - (cardBox.right - pad)) + 'px');
+      const label = wrap.querySelector('.switch-label');
+      assert(label && label.getBoundingClientRect().right <= box.left + 1, 'The state label is under the switch');
+    }
   });
   await test('Hiding the title bar count and chevron is posted', async () => {
     doc.querySelector('[data-page=general]').click();
@@ -3144,7 +3171,7 @@ async function runTests() {
     doc.getElementById('openCliDocs').click(); await settle();
     assert(sent('openCliDocs').length === 1, 'CLI guide not opened');
   });
-  await test('All eleven languages switch live without changing user names or draft inputs', async () => {
+  await test('All three languages switch live without changing user names or draft inputs', async () => {
     doc = await reset();
     const win = frame.contentWindow;
     current().fences[0].title = '名称';
@@ -3154,7 +3181,7 @@ async function runTests() {
     doc.getElementById('nrName').value = 'My rule 中文 {0}';
     change(doc, 'nrKind', 'type');
     doc.querySelector('#nrCats input').checked = true;
-    for (const language of ['en', 'ja', 'zh-TW', 'ko', 'de', 'fr', 'es', 'pt-BR', 'ru', 'it', 'tr', 'zh-CN', 'system']) {
+    for (const language of ['en', 'vi', 'zh-CN', 'system']) {
       change(doc, 'language', language);
       await settle();
       const locale = language === 'system' ? 'en' : language;
@@ -3447,7 +3474,7 @@ async function runTests() {
       const w = doc.getElementById('seWindow');
       seType(w.querySelector('.se-name'), 'Kept name');
       rowsOf(doc)[6].querySelector('.se-text').value = 'kept text';
-      for (const language of ['en', 'ja', 'zh-TW', 'ko', 'de', 'fr', 'es', 'pt-BR', 'ru', 'it', 'tr', 'zh-CN']) {
+      for (const language of ['en', 'vi', 'zh-CN']) {
         const catalogs = JSON.parse(doc.getElementById('fixture-catalogs').textContent);
         ew().testReceive({ ...ew().testState, locale: language, translations: catalogs[language] || {} }); await settle();
         const w2 = doc.getElementById('seWindow');
@@ -3468,7 +3495,7 @@ async function runTests() {
     // gives it room: languages with long words show it (the window's own 864 x 621 page).
     frame.style.width = '864px'; frame.style.height = '621px';
     try {
-      for (const language of ['it', 'ru', 'de']) {
+      for (const language of ['en', 'vi']) {
         doc = await openEditor('fence=every&language=' + language);
         const w = doc.getElementById('seWindow'), cv = doc.createElement('canvas').getContext('2d');
         for (const s of w.querySelectorAll('select')) {
@@ -3540,7 +3567,7 @@ async function runTests() {
       }
       box.dispatchEvent(new (win().KeyboardEvent)('keydown', { key: 'Escape', keyCode: 27, bubbles: true, cancelable: true }));
     }
-    for (const [language, word, title] of [['en', 'help', 'Manual'], ['en', 'command line', 'Let an AI assistant tidy your desktop'], ['ja', 'ヘルプ', null], ['de', 'Hilfe', null], ['ru', 'справка', null]]) {
+    for (const [language, word, title] of [['en', 'help', 'Manual'], ['en', 'command line', 'Let an AI assistant tidy your desktop'], ['vi', 'trợ lý', null], ['vi', 'màu', null]]) {
       change(doc, 'language', language); await settle();
       const box = doc.getElementById('settingsSearch');
       box.focus(); box.value = word; box.dispatchEvent(new (win().Event)('input', { bubbles: true }));
@@ -3604,7 +3631,7 @@ async function runTests() {
       win().testState.tintPalette = ['红', '橙', '黄', '绿', '青', '蓝', '紫', '粉', '灰'].map((name, i) => ({ name, hex: ['E74856', 'F7630C', 'FCE100', '10893E', '00B7C3', '0078D4', '8764B8', 'E3008C', '7A7574'][i] }));
       win().testRefresh(); await settle();
       doc.querySelector('[data-page=fences]').click();
-      for (const language of ['zh-CN', 'en', 'de', 'ru', 'ja']) {
+      for (const language of ['zh-CN', 'en', 'vi']) {
         change(doc, 'language', language); await settle();
         for (const fence of ['fence-a', 'fence-b']) {
           change(doc, 'fenceSel', fence); await settle();
@@ -3663,7 +3690,7 @@ async function runTests() {
     doc = await reset();
     frame.style.width = '704px'; frame.style.height = '441px';
     try {
-      for (const language of ['zh-CN', 'de', 'ru', 'fr']) {
+      for (const language of ['zh-CN', 'en', 'vi']) {
         change(doc, 'language', language); await settle();
         const nav = doc.querySelector('nav'), box = doc.getElementById('settingsSearch');
         assert(win().getComputedStyle(nav).overflowX === 'hidden' && nav.scrollWidth <= nav.clientWidth, language + ': the nav scrolls sideways');
@@ -3715,7 +3742,7 @@ async function runTests() {
     try {
       rulesPage(doc);
       const kind = doc.getElementById('nrKind'), pen = doc.createElement('canvas').getContext('2d');
-      for (const language of ['zh-CN', 'ja', 'en', 'de', 'ru', 'it']) {
+      for (const language of ['zh-CN', 'en', 'vi']) {
         change(doc, 'language', language); await settle();
         rulesPage(doc);
         for (const option of kind.options) {
@@ -4340,8 +4367,8 @@ async function runTests() {
     doc.querySelector('[data-page=layout]').click();
     assert(doc.getElementById('cfgPath').offsetHeight && doc.querySelector('#snapList .s').offsetHeight && doc.querySelector('#backupList .s').offsetHeight, 'A path or a date is not in its row');
     // The mark's name follows the language.
-    change(doc, 'language', 'de'); await settle();
-    assert(mark.getAttribute('aria-label') === 'Mehr Informationen', 'German name: ' + mark.getAttribute('aria-label'));
+    change(doc, 'language', 'vi'); await settle();
+    assert(mark.getAttribute('aria-label') === 'Thông tin thêm', 'Vietnamese name: ' + mark.getAttribute('aria-label'));
     change(doc, 'language', 'zh-CN'); await settle();
     doc = await reset();
   });
@@ -4434,7 +4461,7 @@ async function runTests() {
   await test('Info marks: every tip stays inside the window and off its own row, at the smallest window too, with German and Russian texts', async () => {
     doc = await reset();
     try {
-      for (const [language, width, height] of [['zh-CN', 944, 621], ['de', 704, 441], ['ru', 704, 441], ['de', 944, 621]]) {
+      for (const [language, width, height] of [['zh-CN', 944, 621], ['vi', 704, 441], ['en', 704, 441], ['vi', 944, 621]]) {
         frame.style.width = width + 'px'; frame.style.height = height + 'px';
         change(doc, 'language', language); await settle();
         const win = frame.contentWindow, bad = [];
@@ -4582,14 +4609,14 @@ const server = http.createServer(async (request, response) => {
       if (url.searchParams.get('mode') === 'light') { initial.settings.theme = 'light'; initial.themeMode = 'light'; initial.accent = '#005FB8'; }
       const editor = editorFixtures[url.searchParams.get('fence') || 'new'];
       const safeJson = value => JSON.stringify(value).replace(/</g, '\\u003c');
-      let html = await readFile(settingsUrl, 'utf8');
+      let html = await readSettings();
       html = html.replace('<!-- PECOFENCE_LOCALE -->', `<script>window.PECOFENCE_LOCALE=${safeJson({ locale: language, translations: initial.translations })};window.PECOFENCE_MODE='smartEditor';</script>`);
       const setup = `<script type="application/json" id="fixture">${safeJson(initial)}</script><script type="application/json" id="fixture-editor">${safeJson(editor)}</script><script type="application/json" id="fixture-catalogs">${safeJson(catalogs)}</script><script>(${editorBridge})();</script>`;
       response.end(html.replace('<body>', '<body>' + setup).replace('<html lang="zh-CN">', '<html lang="zh-CN" class="no-mica">'));
       return;
     }
     if (url.pathname === '/settings' || url.pathname === '/preview') {
-      let html = await readFile(settingsUrl, 'utf8');
+      let html = await readSettings();
       const initial = structuredClone(fixture);
       const language = url.searchParams.get('language') || 'zh-CN';
       initial.settings.language = language;

@@ -1124,6 +1124,7 @@ impl App {
             "spacingPx",
             "labelLines",
             "iconAlign",
+            "locked",
         ];
         let what = match v.get("what").and_then(|w| w.as_str()) {
             Some("apply_to_all_undo") => "apply_to_all_undo",
@@ -1173,6 +1174,17 @@ impl App {
                 skipped += 1;
                 continue;
             };
+            if prop == "rolledUp" {
+                // A roll state, not a plain property: applied through the window (skips the
+                // loose desktop, which has no title row).
+                if let Some(rolled) = value.as_bool() {
+                    self.set_roll(fence, rolled);
+                    fences.insert(fence);
+                } else {
+                    skipped += 1;
+                }
+                continue;
+            }
             match parse_fence_prop(prop, &value) {
                 Ok(p) if !(is_tool && p.is_about_icons()) => {
                     if self.apply_fence_prop(fence, p) {

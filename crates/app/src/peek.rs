@@ -230,6 +230,7 @@ impl PeekOverlay {
             ClassOptions {
                 double_clicks: false,
                 background: Some(0x0000_0000),
+                drop_shadow: false,
             },
         )
     }

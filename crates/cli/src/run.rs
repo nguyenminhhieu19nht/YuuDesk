@@ -9,8 +9,8 @@ use serde_json::{Value, json};
 
 use crate::cli::split_set_args;
 use crate::cli::{
-    BackupCmd, Command, ConfigCmd, FenceCmd, ItemCmd, MonitorCmd, PeekCmd, RuleAddArgs, RuleCmd,
-    SettingsCmd, SmartArgs, SnapshotCmd, VirtualDesktopCmd, WindowsDesktopCmd,
+    BackupCmd, Command, ConfigCmd, FenceCmd, HubCmd, ItemCmd, MonitorCmd, PeekCmd, RuleAddArgs,
+    RuleCmd, SettingsCmd, SmartArgs, SnapshotCmd, VaultCmd, VirtualDesktopCmd, WindowsDesktopCmd,
 };
 use crate::output::{Reply, Style};
 use crate::{client, describe, local, output};
@@ -144,6 +144,50 @@ pub fn run(ctx: &Ctx, command: Command) -> Result<Reply, IpcError> {
         Command::WindowsDesktop {
             cmd: WindowsDesktopCmd::End,
         } => ctx.call(Method::WindowsDesktopEnd),
+        Command::Hub { cmd: HubCmd::Open } => ctx.call(Method::HubOpen),
+        Command::Hub {
+            cmd: HubCmd::Toggle,
+        } => ctx.call(Method::HubToggle),
+        Command::Vault {
+            cmd: VaultCmd::Lock { fence },
+        } => ctx.call(Method::VaultLock { fence }),
+        Command::Vault {
+            cmd: VaultCmd::Unlock { fence, password },
+        } => ctx.call(Method::VaultUnlock {
+            fence,
+            password: password.map_or_else(password_from_env, Ok)?,
+        }),
+        Command::Vault {
+            cmd: VaultCmd::Set { fence, password },
+        } => ctx.call(Method::VaultSet {
+            fence,
+            password: password.map_or_else(password_from_env, Ok)?,
+        }),
+        Command::Vault {
+            cmd: VaultCmd::Remove { fence },
+        } => ctx.call(Method::VaultRemove { fence }),
+        Command::Organize { all, sort_apps } => {
+            let steps = if sort_apps {
+                Some(vec!["route_items".to_string()])
+            } else if all {
+                None
+            } else {
+                // No flag: behave like `--all` (the friendly default).
+                None
+            };
+            ctx.call(Method::FencesOrganize { steps })
+        }
+    }
+}
+
+/// The password of a private box when `--password` was left out: `PECOFENCE_PASSWORD`. Nothing
+/// usable there is reported before a request is made, in the CLI's own words.
+fn password_from_env() -> Result<String, IpcError> {
+    match std::env::var("PECOFENCE_PASSWORD") {
+        Ok(p) if !p.is_empty() => Ok(p),
+        _ => Err(IpcError::usage(
+            "a password is needed: --password TEXT, or PECOFENCE_PASSWORD in the environment",
+        )),
     }
 }
 
@@ -384,9 +428,15 @@ fn run_fence(ctx: &Ctx, cmd: FenceCmd) -> Result<Reply, IpcError> {
             }
             ctx.call(Method::FencesSetBounds { fence: id, rect })
         }
-        FenceCmd::Set { args, all, string } => {
+        FenceCmd::Set {
+            args,
+            all,
+            fences,
+            string,
+        } => {
+            let each = all || !fences.is_empty();
             let (fence, prop, value) =
-                split_set_args(&args, all).map_err(|m| IpcError::usage(m).hint(SET_USAGE))?;
+                split_set_args(&args, each).map_err(|m| IpcError::usage(m).hint(SET_USAGE))?;
             let mut value = parse_value(value, string);
             // The app would resolve a relative path against its own working directory.
             if prop == "scriptPath"
@@ -402,6 +452,34 @@ fn run_fence(ctx: &Ctx, cmd: FenceCmd) -> Result<Reply, IpcError> {
                     fence,
                     prop: prop.clone(),
                     value: value.clone(),
+                })
+            } else if !fences.is_empty() {
+                let mut results = Vec::new();
+                let mut changed = false;
+                let mut failed = false;
+                for fence in fences {
+                    let method = Method::FencesSetOption {
+                        fence: fence.clone(),
+                        prop: prop.clone(),
+                        value: value.clone(),
+                    };
+                    match ctx.send(method).and_then(reply_from) {
+                        Ok(reply) => {
+                            let this = reply.result["changed"].as_bool().unwrap_or(false);
+                            changed |= this;
+                            results.push(json!({ "fence": fence, "changed": this }));
+                        }
+                        Err(error) if is_transport_error(error.code) => return Err(error),
+                        Err(error) => {
+                            failed = true;
+                            results.push(json!({ "fence": fence, "error": error }));
+                        }
+                    }
+                }
+                Ok(Reply {
+                    result: json!({ "changed": changed, "results": results }),
+                    warning: None,
+                    partial_failure: failed,
                 })
             } else {
                 ctx.call(Method::FencesSetOption {

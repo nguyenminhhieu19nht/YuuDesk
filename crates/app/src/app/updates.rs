@@ -937,7 +937,7 @@ impl App {
         self.updates.card_waiting = false;
         let install = self.installs(&release);
         let title = pecofence_core::i18n::format(
-            "PecoFence {0} 已发布",
+            "YuuDesk {0} 已发布",
             std::slice::from_ref(&release.version),
         );
         // The Store notes' first point in the UI language; else the release notes' first
@@ -1075,7 +1075,7 @@ impl App {
         let (title, page) = match release {
             Some(release) => (
                 pecofence_core::i18n::format(
-                    "PecoFence {0} 已发布",
+                    "YuuDesk {0} 已发布",
                     std::slice::from_ref(&release.version),
                 ),
                 release.page.clone(),

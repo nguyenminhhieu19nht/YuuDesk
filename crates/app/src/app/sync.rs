@@ -320,7 +320,7 @@ impl App {
             && let Some(t) = &self.tray
         {
             t.show_info(
-                "PecoFence",
+                "YuuDesk",
                 &pecofence_core::i18n::format(
                     "检测到桌面文件夹已移动，已迁移 {0} 个项目的记录。",
                     &[n.to_string()],
@@ -1227,7 +1227,7 @@ impl App {
                 tracing::warn!(reason, "desktop folder unavailable; keeping item records");
                 if let Some(t) = &self.tray {
                     t.show_info(
-                        "PecoFence",
+                        "YuuDesk",
                         pecofence_core::i18n::text(
                             "桌面文件夹暂时无法访问（位于移动磁盘或网络位置），各项目所在的栅栏和位置都会保留。",
                         ),

@@ -406,7 +406,7 @@ checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
 
 [[package]]
 name = "pecofence"
-version = "0.5.6"
+version = "1.0.1-beta"
 dependencies = [
  "pecofence-core",
  "pecofence-ipc",
@@ -424,7 +424,7 @@ dependencies = [
 
 [[package]]
 name = "pecofence-cli"
-version = "0.5.6"
+version = "1.0.1-beta"
 dependencies = [
  "clap",
  "pecofence-core",
@@ -437,19 +437,20 @@ dependencies = [
 
 [[package]]
 name = "pecofence-core"
-version = "0.5.6"
+version = "1.0.1-beta"
 dependencies = [
  "ed25519-dalek",
  "pinyin",
  "schemars",
  "serde",
  "serde_json",
+ "sha2",
  "uuid",
 ]
 
 [[package]]
 name = "pecofence-ipc"
-version = "0.5.6"
+version = "1.0.1-beta"
 dependencies = [
  "base64",
  "pecofence-core",
@@ -461,7 +462,7 @@ dependencies = [
 
 [[package]]
 name = "pecofence-platform"
-version = "0.5.6"
+version = "1.0.1-beta"
 dependencies = [
  "pecofence-core",
  "pecofence-ipc",
@@ -475,7 +476,7 @@ dependencies = [
 
 [[package]]
 name = "pecofence-plugin-check"
-version = "0.5.6"
+version = "1.0.1-beta"
 dependencies = [
  "pecofence-core",
  "pecofence-plugin-host",
@@ -484,7 +485,7 @@ dependencies = [
 
 [[package]]
 name = "pecofence-plugin-host"
-version = "0.5.6"
+version = "1.0.1-beta"
 dependencies = [
  "pecofence-core",
  "rquickjs",
@@ -495,7 +496,7 @@ dependencies = [
 
 [[package]]
 name = "pecofence-render"
-version = "0.5.6"
+version = "1.0.1-beta"
 dependencies = [
  "bezier_easing",
  "pecofence-core",
@@ -513,7 +514,7 @@ dependencies = [
 
 [[package]]
 name = "pecofence-shell"
-version = "0.5.6"
+version = "1.0.1-beta"
 dependencies = [
  "pecofence-ipc",
  "pecofence-platform",
@@ -523,7 +524,7 @@ dependencies = [
 
 [[package]]
 name = "pecofence-watchdog"
-version = "0.5.6"
+version = "1.0.1-beta"
 dependencies = [
  "pecofence-core",
  "pecofence-platform",

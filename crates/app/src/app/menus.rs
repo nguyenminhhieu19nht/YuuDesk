@@ -19,6 +19,8 @@ const CMD_HIDE_ICONS_AGAIN: u32 = 6;
 const CMD_FEEDBACK: u32 = 7;
 const CMD_EXIT: u32 = 9;
 const CMD_PEEK: u32 = 10;
+/// PecoFence Shortcut: the Quick Control Hub (in the tray menu above 「速览所有栅栏」).
+const CMD_OPEN_HUB: u32 = 17;
 const CMD_WINDOWS_DESKTOP: u32 = 15;
 /// 新建便签 (tray menu; only while 小工具 is on).
 const CMD_NEW_NOTE: u32 = 16;
@@ -280,6 +282,10 @@ const CMD_FENCE_SORT_OPENED: u32 = 326;
 const CMD_FENCE_SORT_GROUP: u32 = 327;
 const CMD_FENCE_SORT_FOLDERS_FIRST: u32 = 328;
 const CMD_FENCE_LOCK: u32 = 333;
+/// Private box: 「设为私人保险箱…」 / 「保险箱：锁上」 / 「打开保险箱…」 / 「移除保险箱」.
+const CMD_FENCE_VAULT: u32 = 336;
+const CMD_FENCE_VAULT_OPEN: u32 = 337;
+const CMD_FENCE_VAULT_REMOVE: u32 = 338;
 /// 适应内容大小: the height that shows every icon, as a double-click on the bottom edge does.
 const CMD_FENCE_FIT: u32 = 334;
 const CMD_FENCE_RENAME: u32 = 330;
@@ -348,6 +354,8 @@ pub(super) mod glyph {
     /// Undo: 撤销 in the fence menu. In Segoe MDL2 Assets too.
     pub const UNDO: char = '\u{E7A7}';
     pub const SETTING: char = '\u{E713}';
+    /// ViewAll (a grid of tiles): 打开快捷面板, the PecoFence Shortcut. In Segoe MDL2 Assets too.
+    pub const GRID: char = '\u{E8A9}';
     pub const ADD_TO: char = '\u{ECC8}';
     /// QuickNote: 新建便签.
     pub const NOTE: char = '\u{E70B}';
@@ -566,6 +574,20 @@ impl App {
         )
         .icon(glyph::SEARCH)
         .separator()
+        // PecoFence Shortcut, above Peek: the one entry that shows what PecoFence does.
+        .item(
+            CMD_OPEN_HUB,
+            &match self.hub_hotkey {
+                Some(h) => pecofence_core::i18n::format(
+                    "打开快捷面板\t{0}",
+                    &[crate::app::peek::hotkey_label(h)],
+                ),
+                None => pecofence_core::i18n::text("打开快捷面板").to_string(),
+            },
+            false,
+            false,
+        )
+        .icon(glyph::GRID)
         .item(
             CMD_PEEK,
             &match self.peek_hotkey {
@@ -631,7 +653,7 @@ impl App {
             .separator()
             .item(
                 CMD_EXIT,
-                pecofence_core::i18n::text("退出 PecoFence"),
+                pecofence_core::i18n::text("退出 YuuDesk"),
                 false,
                 false,
             )
@@ -647,6 +669,7 @@ impl App {
             CMD_TOGGLE_FENCES => self.toggle_all_fences("tray menu"),
             CMD_WINDOWS_DESKTOP => self.set_windows_desktop(!self.windows_desktop, "tray menu"),
             CMD_PEEK => self.queue.push(Command::TogglePeek),
+            CMD_OPEN_HUB => self.queue.push(Command::OpenHub { toggle: true }),
             CMD_NEW_FENCE => self.queue.push(Command::NewFence { x, y: y - 300 }),
             CMD_NEW_NOTE => self.new_plugin_fence("notes", x, y - 300),
             c if (CMD_NEW_TOOL..CMD_NEW_TOOL + TOOL_MENU_ENTRIES).contains(&c) => {
@@ -1815,6 +1838,43 @@ impl App {
             arranged,
         )
         .icon(if h.locked { glyph::UNLOCK } else { glyph::LOCK });
+        // 私人保险箱: the fence's password box (not for a tool, an arranged desktop or a fence
+        // that shows a search).
+        let box_ = h.private_box.as_ref();
+        let vault_ok = !arranged && h.tool.is_none() && h.smart.is_none();
+        if vault_ok {
+            menu.item(
+                CMD_FENCE_VAULT,
+                match box_ {
+                    None => pecofence_core::i18n::text("设为私人保险箱…"),
+                    Some(b) if b.locked => pecofence_core::i18n::text("更改密码…"),
+                    Some(_) => pecofence_core::i18n::text("锁上保险箱"),
+                },
+                false,
+                false,
+            )
+            .icon(glyph::LOCK);
+            if let Some(b) = box_ {
+                menu.item(
+                    CMD_FENCE_VAULT_OPEN,
+                    if b.locked {
+                        pecofence_core::i18n::text("打开保险箱…")
+                    } else {
+                        pecofence_core::i18n::text("锁上保险箱")
+                    },
+                    false,
+                    false,
+                )
+                .icon(glyph::UNLOCK);
+                menu.item(
+                    CMD_FENCE_VAULT_REMOVE,
+                    pecofence_core::i18n::text("移除保险箱…"),
+                    false,
+                    false,
+                )
+                .icon(glyph::DELETE);
+            }
+        }
         // 在哪个虚拟桌面显示: offered once there is more than one virtual desktop (or the
         // window is bound to one already). 「桌面」 shows on every desktop: new desktop items
         // land there.
@@ -2121,6 +2181,16 @@ impl App {
                 self.schedule_save();
             }
             CMD_FENCE_LOCK => self.set_fence_locked(host, !h.locked),
+            CMD_FENCE_VAULT => match h.private_box {
+                None => self.vault_toggle(fence, "fence menu"),
+                Some(_) => {
+                    self.vault_prompt(fence, crate::app::vault::VaultAsk::Change, "fence menu")
+                }
+            },
+            CMD_FENCE_VAULT_OPEN => self.vault_toggle(fence, "fence menu"),
+            CMD_FENCE_VAULT_REMOVE => {
+                self.remove_vault(fence, "fence menu");
+            }
             CMD_FENCE_VD_ALL => {
                 self.set_fence_desktops(host, Vec::new(), "fence menu");
             }

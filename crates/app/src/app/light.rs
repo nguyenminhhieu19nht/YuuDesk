@@ -1060,9 +1060,9 @@ impl App {
         if let Some(why) = refused {
             tracing::info!(%fence, why, "plugin folder to write in refused");
             let text = pecofence_core::i18n::text(
-                "插件不能写入这个文件夹。系统文件夹、程序文件夹、AppData、ProgramData、PecoFence 自己的文件夹、磁盘的根目录、你的用户文件夹本身、名字以点开头的文件夹，还有链接和目录连接点，都不能交给插件写入。请换一个文件夹，例如“文档”里的一个文件夹。",
+                "插件不能写入这个文件夹。系统文件夹、程序文件夹、AppData、ProgramData、YuuDesk 自己的文件夹、磁盘的根目录、你的用户文件夹本身、名字以点开头的文件夹，还有链接和目录连接点，都不能交给插件写入。请换一个文件夹，例如“文档”里的一个文件夹。",
             );
-            pecofence_platform::window::warn(owner, text, "PecoFence");
+            pecofence_platform::window::warn(owner, text, "YuuDesk");
             return Value::Null;
         }
         let path = path.to_string_lossy().to_string();

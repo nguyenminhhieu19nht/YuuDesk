@@ -1128,6 +1128,34 @@ impl App {
                 self.handle(Command::OpenOptionsForFence(id));
                 Ok(json!({ "changed": true }))
             }
+            Method::FencesOrganize { steps } => {
+                let opts = match steps.as_deref() {
+                    None => pecofence_core::auto_organize::OrganizeOptions::everything(),
+                    Some(list) => {
+                        let mut o = pecofence_core::auto_organize::OrganizeOptions::default();
+                        for s in list {
+                            match s.as_str() {
+                                "route_items" | "route" => o.route_items = true,
+                                "sort_contents" | "sort" => o.sort_contents = true,
+                                "fit_dimensions" | "fit" => o.fit_dimensions = true,
+                                "align_grid" | "align" => o.align_grid = true,
+                                "arrange_widgets" | "widgets" => o.arrange_widgets = true,
+                                "compact_secondary" | "compact" => o.compact_secondary = true,
+                                _ => {}
+                            }
+                        }
+                        o
+                    }
+                };
+                let result = self.run_organize(opts);
+                let changed = result["routed"].as_u64().unwrap_or(0) > 0
+                    || result["compact"].as_u64().unwrap_or(0) > 0
+                    || steps.is_none()
+                    || steps
+                        .as_deref()
+                        .is_some_and(|s| s.iter().any(|x| x != "route_items" && x != "route"));
+                Ok(pecofence_ipc::mutation(changed, None, result))
+            }
 
             Method::ItemsMove { items, to } => self.ipc_move_items(items, to),
             Method::ItemsPlanMove { items, to } => {
@@ -1195,7 +1223,7 @@ impl App {
                 let rolled_back = rolled_back_settings(&requested, after);
                 if !rolled_back.is_empty() {
                     self.ipc_warnings.push(format!(
-                        "PecoFence rolled back {}: the change could not be applied (see the log)",
+                        "YuuDesk rolled back {}: the change could not be applied (see the log)",
                         rolled_back.join(", ")
                     ));
                 }
@@ -1447,6 +1475,44 @@ impl App {
                 self.handle(Command::OpenSettings);
                 Ok(json!({ "changed": true }))
             }
+            Method::HubOpen => {
+                self.handle(Command::OpenHub { toggle: false });
+                Ok(json!({ "changed": true }))
+            }
+            Method::HubToggle => {
+                self.handle(Command::OpenHub { toggle: true });
+                let open = self.hub.is_some();
+                Ok(json!({ "changed": true, "open": open }))
+            }
+            Method::VaultLock { fence } => {
+                let id = self.resolve_fence(fence)?;
+                let changed = self.set_vault_locked(id, true, "pecofence-cli");
+                Ok(mutation(changed, None, json!({ "locked": true })))
+            }
+            Method::VaultUnlock { fence, password } => {
+                let id = self.resolve_fence(fence)?;
+                let ok = self.unlock_vault(id, password);
+                if !ok {
+                    return Err(IpcError::new(
+                        pecofence_ipc::ErrorCode::Refused,
+                        "the password does not open this private box",
+                    ));
+                }
+                Ok(mutation(true, None, json!({ "locked": false })))
+            }
+            Method::VaultSet { fence, password } => {
+                let id = self.resolve_fence(fence)?;
+                let changed = self.set_vault_password(id, password, "pecofence-cli");
+                if !changed {
+                    return Err(IpcError::usage("the password cannot be empty"));
+                }
+                Ok(mutation(true, None, Value::Null))
+            }
+            Method::VaultRemove { fence } => {
+                let id = self.resolve_fence(fence)?;
+                let changed = self.remove_vault(id, "pecofence-cli");
+                Ok(mutation(changed, None, Value::Null))
+            }
         }
     }
 
@@ -1514,11 +1580,11 @@ impl App {
     fn config_unlocked(&self) -> std::result::Result<(), IpcError> {
         match &self.state.locked_config {
             Some(_) if self.state.folder_from == FolderFrom::None => Err(unsupported(
-                "PecoFence found no configuration folder at its start (no APPDATA in its environment, and Windows named none); it shows a stand-in and saves nothing in this run",
+                "YuuDesk found no configuration folder at its start (no APPDATA in its environment, and Windows named none); it shows a stand-in and saves nothing in this run",
             )
-            .hint("Sign out and in again, then start PecoFence; its log has a line that starts with: no configuration folder")),
+            .hint("Sign out and in again, then start YuuDesk; its log has a line that starts with: no configuration folder")),
             Some(path) => Err(unsupported(format!(
-                "{} is held open by another program; PecoFence shows a stand-in until it can read it",
+                "{} is held open by another program; YuuDesk shows a stand-in until it can read it",
                 path.display()
             ))
             .hint("Try again once the tray notice says the configuration was read")),
@@ -1572,7 +1638,7 @@ impl App {
         else {
             return Err(IpcError::new(
                 ErrorCode::InvalidValue,
-                format!("{path:?} is not one of PecoFence's backups"),
+                format!("{path:?} is not one of YuuDesk's backups"),
             )
             .hint("Run `pecofence-cli backup list` and pass one of its paths verbatim")
             .details(json!({
@@ -1595,7 +1661,7 @@ impl App {
             IpcError::new(
                 ErrorCode::ValidationFailed,
                 format!(
-                    "{} is not a usable PecoFence configuration: {e}",
+                    "{} is not a usable YuuDesk configuration: {e}",
                     source.display()
                 ),
             )
@@ -2468,7 +2534,12 @@ impl App {
 
     /// `glide_height` (`fences.fit`): a change of the height alone on an open fence glides
     /// there, as 适应内容大小 in the fence menu does; anything else is placed at once.
-    fn set_bounds_from_cli(&mut self, sel: &str, rect: Rect, glide_height: bool) -> IpcResult {
+    pub(super) fn set_bounds_from_cli(
+        &mut self,
+        sel: &str,
+        rect: Rect,
+        glide_height: bool,
+    ) -> IpcResult {
         let id = self.resolve_fence(sel)?;
         let before = self.fence_or_err(id)?.clone();
         if let Some(host) = before.tab_host {

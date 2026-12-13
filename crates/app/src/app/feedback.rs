@@ -500,14 +500,14 @@ impl App {
         } else if let Some(module) = other_programs_module(log) {
             tracing::info!(module, "the crash was inside another program's module");
             pecofence_core::i18n::format(
-                "更新或卸载 {0} 所属的程序可能会解决：上次 PecoFence 因这个文件出错而关闭。点击这里报告问题。",
+                "更新或卸载 {0} 所属的程序可能会解决：上次 YuuDesk 因这个文件出错而关闭。点击这里报告问题。",
                 &[module.to_string()],
             )
         } else {
-            pecofence_core::i18n::text("PecoFence 上次意外关闭了。点击这里报告问题。").to_string()
+            pecofence_core::i18n::text("YuuDesk 上次意外关闭了。点击这里报告问题。").to_string()
         };
         if let Some(t) = &self.tray {
-            t.show_info("PecoFence", &text, true);
+            t.show_info("YuuDesk", &text, true);
             self.feedback.crash_offer_pending = true;
         }
     }

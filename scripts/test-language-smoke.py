@@ -10,7 +10,7 @@ import winreg
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-LANGUAGES = ("en", "ja", "zh-TW", "ko", "de", "fr", "es", "pt-BR", "ru", "it", "tr", "zh-CN")
+LANGUAGES = ["en", "vi", "zh-CN"]
 
 
 def autostart_value():
@@ -59,7 +59,7 @@ def main():
     config_path = stage / "config/config.json"
     config = json.loads(config_path.read_text(encoding="utf-8"))
     settings = config["settings"]
-    settings.update(language="zh-CN", autostart=False, hideRealIcons=False)
+    settings.update(language="vi", autostart=False, hideRealIcons=False)
     settings["peek"]["enabled"] = False
     settings["quickHide"]["enabled"] = False
     custom_title = "名称 {1} custom"

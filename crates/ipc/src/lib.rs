@@ -362,6 +362,38 @@ pub enum Method {
     /// Open the Settings window. Result: `{changed: true}`.
     #[serde(rename = "settings.openUi")]
     SettingsOpenUi,
+    /// PecoFence Shortcut: show the Quick Control Hub's window. Result: `{changed: true}`.
+    #[serde(rename = "hub.open")]
+    HubOpen,
+    /// PecoFence Shortcut: show the Hub, or hide it when it is open. Result: `{changed, open}`.
+    #[serde(rename = "hub.toggle")]
+    HubToggle,
+    /// 私人保险箱: lock `fence` (its contents hidden until `vault.unlock`).
+    /// Result: `{changed, locked}`.
+    #[serde(rename = "vault.lock")]
+    VaultLock { fence: String },
+    /// 私人保险箱: unlock `fence` with its password. Result: `{changed, locked}`.
+    #[serde(rename = "vault.unlock")]
+    VaultUnlock { fence: String, password: String },
+    /// 私人保险箱: make `fence` a private box with `password`, or change the password of one.
+    /// Result: `{changed}`.
+    #[serde(rename = "vault.set")]
+    VaultSet { fence: String, password: String },
+    /// 私人保险箱: make `fence` an ordinary fence again (its password goes with it).
+    /// Result: `{changed}`.
+    #[serde(rename = "vault.remove")]
+    VaultRemove { fence: String },
+
+    /// Deterministic Auto-Organizer (no AI): file desktop items into the best fence, sort each
+    /// fence's icons, fit and align the fences on an even grid, gather the widget fences, and
+    /// optionally roll up the secondary ones. Always saves a `before-auto-organize` snapshot
+    /// first (one `Ctrl+Z` / `snapshot restore` puts it all back). `steps` limits the run to
+    /// those steps (empty = everything). Result: `{changed, routed, compact, snapshotId?}`.
+    #[serde(rename = "fences.organize")]
+    FencesOrganize {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        steps: Option<Vec<String>>,
+    },
 
     // ---- events ---------------------------------------------------------------------
     /// Turn the connection into an event stream: the first reply is
@@ -423,6 +455,12 @@ impl Method {
                 | Method::ConfigExport { .. }
                 | Method::FencesOpenOptions { .. }
                 | Method::SettingsOpenUi
+                | Method::HubOpen
+                | Method::HubToggle
+                | Method::VaultLock { .. }
+                | Method::VaultUnlock { .. }
+                | Method::VaultSet { .. }
+                | Method::VaultRemove { .. }
                 | Method::PeekStart
                 | Method::PeekEnd
                 | Method::PeekSearch { .. }
@@ -524,6 +562,9 @@ pub enum ErrorCode {
     LimitReached,
     /// The operation does not apply to this target (inbox fence, hosted tab…).
     Unsupported,
+    /// Refused for a reason the caller can change (a wrong password, a switch that another
+    /// program holds).
+    Refused,
     Internal,
 }
 
@@ -818,6 +859,10 @@ mod tests {
             Method::WindowsDesktopStart,
             Method::WindowsDesktopEnd,
             Method::SettingsOpenUi,
+            Method::FencesOrganize { steps: None },
+            Method::FencesOrganize {
+                steps: Some(vec!["route_items".into()]),
+            },
         ]
     }
 

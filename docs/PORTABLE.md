@@ -15,7 +15,7 @@ Windows 10 1809 or later, or Windows 11 (x64), and Microsoft Edge WebView2 Runti
 
 Right-click the tray icon to open Settings or exit. Under General, choose your
 display language: English, Simplified/Traditional Chinese, Japanese, Korean,
-German, French, Spanish, Portuguese (Brazil), Russian, Italian, Turkish or Follow system.
+German, French, Spanish, Portuguese (Brazil), Russian, Italian, Turkish, Vietnamese or Follow system.
 
 By default, settings are saved in `%APPDATA%\PecoFence\config.json`. Launch with
 `--portable` to use a `config` folder beside the executable.
@@ -29,7 +29,14 @@ the flag gets it the next time the copy is started with `--portable`.
 
 Double-click empty desktop space to hide/show fences. **Ctrl+Alt+Space** brings
 them above other windows; type while they are there to search them. Drag a title to
-move a fence; double-click it to roll up. **Settings → Tools** installs notes, a clock,
+move a fence; double-click it to roll up. **Ctrl+Alt+H** opens the Quick Control Hub
+(the “PecoFence Shortcut”): the everyday switches, a screenshot button and *organize
+now* in one panel, with a shortcut you can pin to the desktop (`pecofence.exe --hub`
+/ `--shortcut` open it too). Right-click a fence's title → **Make it a private box…**
+turns it into a password-protected vault (lock, change the password, or remove the
+box there; a locked box lists nothing and takes no drops). With neither QuickLook nor
+Seer running, **Space** previews the selected icon in PecoFence's own window.
+**Settings → Tools** installs notes, a clock,
 the weather and more from the plugin store (a portable copy keeps them in its own `config\plugins`
 folder) and adds script fences of your own.
 

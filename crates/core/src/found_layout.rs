@@ -250,7 +250,7 @@ mod tests {
             assert_eq!(fences_worth_keeping(&cfg), Some(fences), "{what}");
         }
         // The layout shown last counts: an older one for other monitors may still be untouched.
-        let mut cfg = first_run(Language::German);
+        let mut cfg = first_run(Language::Vietnamese);
         let mut newer = cfg.layouts[0].clone();
         newer.shown = 2;
         newer.fences.push(fence("Work", FenceKind::FolderPortal));

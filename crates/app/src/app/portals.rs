@@ -84,7 +84,13 @@ impl App {
         );
         let (empty, action, count) = self.smart_view(f);
         let filtered = self.fence_filter(active).is_some();
-        let empty = if filtered {
+        // 私人保险箱: a locked box shows none of its contents, only the lock and the row that
+        // asks for the password. An unlocked box falls through to the normal view, whose
+        // `empty_override` then replaces (or clears) the lock text.
+        let locked = f.private_box.as_ref().is_some_and(|b| b.locked);
+        let empty = if locked {
+            Some(pecofence_core::i18n::text("保险箱已锁定"))
+        } else if filtered {
             Some(pecofence_core::i18n::text("没有符合筛选的文件。"))
         } else if let Some(since) = self.state.portal_waiting_since(active) {
             // Waits for the listing of a folder on a share: nothing for a second, then that
@@ -107,7 +113,11 @@ impl App {
         } else {
             empty
         };
-        let action = action.filter(|_| !filtered);
+        let action = if locked {
+            Some(pecofence_core::i18n::text("输入密码打开"))
+        } else {
+            action.filter(|_| !filtered)
+        };
         // The count belongs to a single title; in a tab strip the tab shows the name only.
         let count = count.filter(|_| active == host && self.state.tabs_of(host).len() <= 1);
         w.set_count_tip(count.as_ref().and_then(|_| self.smart_count_tip(f)));
@@ -117,7 +127,9 @@ impl App {
         self.sync_filter_view(active);
         // A fence that says 找不到此文件夹 has nowhere to put a file: it takes no drop (the
         // shell's move would fail with a system error).
-        w.set_refuses_drops(smart || (is_portal && self.state.portal_missing(active)));
+        // A locked private box takes no drop either: its items are not shown, so a file left
+        // there would land in a fence that looks empty.
+        w.set_refuses_drops(smart || locked || (is_portal && self.state.portal_missing(active)));
         if let Some(h) = self.state.fence(host) {
             let title = if active == host {
                 self.filter_title(host, self.state.display_title(h))
@@ -365,7 +377,7 @@ impl App {
             tracing::warn!(folder = %folder.display(), "portal: not a directory");
             if let Some(t) = &self.tray {
                 t.show_info(
-                    "PecoFence",
+                    "YuuDesk",
                     &pecofence_core::i18n::format(
                         "无法在桌面显示：{0} 不是文件夹",
                         &[format!("{}", folder.display())],

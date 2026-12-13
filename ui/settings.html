@@ -20,8 +20,13 @@
   })();
 </script>
 <script src="i18n.js"></script>
-<title>PecoFence 设置</title>
+<title>YuuDesk 设置</title>
 <style>
+  /* YuuDesk design tokens (ui/design-tokens.css, inlined by the host): the Hub and the
+     preview take them whole, and the Settings page takes what it has no value of its own for,
+     so one look is one set of values. The literal declarations under this block stay the
+     settings page's own (they win where both name a token). */
+  __DESIGN_TOKENS__
   /* Self-contained: the WebView document is embedded in the executable and works offline.
      Tokens follow the Windows 11 Fluent palette; keep --sheet in sync with page_background
      in crates/app/src/settings_host.rs. */
@@ -219,8 +224,10 @@
   .stack { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 12px; }
   .stack > .l { flex: none; }
 
-  .switch { display: flex; align-items: center; gap: 12px; flex: none; }
-  .switch-label { order: -1; display: grid; justify-items: end; color: var(--text); }
+  /* The wrapper keeps its own name: `.switch` is the Hub's pill (design-tokens.css, inlined
+     here), so reusing it drew a second track and knob over the label. */
+  .switch-row { display: flex; align-items: center; gap: 12px; flex: 0 0 auto; min-width: 0; max-width: 100%; }
+  .switch-label { order: -1; display: grid; justify-items: end; min-width: 0; color: var(--text); }
   .switch-label > span { grid-area: 1 / 1; }
   .toggle.on ~ .switch-label .off-t, .toggle:not(.on) ~ .switch-label .on-t { visibility: hidden; }
   .toggle { width: 40px; height: 20px; border-radius: 10px; border: 1px solid var(--control-strong); position: relative; background: var(--control-alt); flex: none; transition: background-color var(--fast) linear, border-color var(--fast) linear; }
@@ -493,6 +500,22 @@
   .fence-dot { width: 14px; height: 14px; flex: none; border-radius: 50%; border: 1px solid var(--control-strong); }
   .picker-count { margin-left: auto; color: var(--text3); font-size: 12px; }
   .picker-note { margin: 0 2px 20px; color: var(--text2); font-size: 12px; line-height: 16px; }
+
+  /* 批量编辑 and 一键整理 (Fences page): a check per fence and the controls that act on the picked
+     ones. Values that differ across the picked fences show "不同 / 不改" and change nothing. */
+  .batch-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 4px 16px 10px; }
+  .batch-check { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text2); }
+  .batch-check input { width: 15px; height: 15px; }
+  .batch-count { margin-left: auto; color: var(--text3); font-size: 12px; }
+  .batch-list { display: flex; flex-wrap: wrap; gap: 6px 10px; padding: 0 16px 12px; }
+  .batch-list label { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 3px 8px; border-radius: var(--r-control); background: var(--control); border: 1px solid var(--control-stroke); }
+  .batch-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px 12px; padding: 4px 16px 8px; }
+  .batch-field { display: flex; align-items: center; gap: 8px; font-size: 12px; }
+  .batch-field span { color: var(--text2); min-width: 64px; }
+  .batch-field select { flex: 1; min-width: 0; }
+  .batch-toggles { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 4px 16px 8px; }
+  .batch-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 16px 12px; }
+
 
   /* Feedback form (on 关于). */
   .page-lede { margin: -4px 2px 16px; color: var(--text2); }
@@ -768,7 +791,7 @@
   <nav aria-label="设置导航">
     <div class="brand">
       <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><path d="M27 8H14a6 6 0 0 0-6 6v13M37 8h13a6 6 0 0 1 6 6v13M8 37v13a6 6 0 0 0 6 6h13M56 37v13a6 6 0 0 1-6 6H37" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><rect x="22" y="22" width="8" height="8" rx="2" fill="currentColor"/><rect x="35" y="22" width="8" height="8" rx="2" fill="currentColor" opacity=".65"/><rect x="22" y="35" width="8" height="8" rx="2" fill="currentColor" opacity=".65"/><rect x="35" y="35" width="8" height="8" rx="2" fill="currentColor"/></svg>
-      <span class="brand-name">PecoFence</span>
+      <span class="brand-name">YuuDesk</span>
     </div>
     <div class="nav-search" role="search"><input type="text" id="settingsSearch" placeholder="查找设置" aria-label="查找设置" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="settingsSearchList"><span class="ic">&#xE721;</span></div>
     <a href="#general" class="sel" data-page="general" aria-label="常规" title="常规"><span class="ic">&#xE713;</span><span class="nav-text">常规</span></a>
@@ -785,7 +808,7 @@
       <header class="page-header"><h2>常规</h2></header>
       <h3>语言</h3>
       <div class="card"><div class="l"><span class="ic">&#xE774;</span><div><div class="t">显示语言</div><div class="s">立即切换界面语言；你的文件和自定义名称保持不变</div></div></div>
-        <select id="language" data-bind="language"><option value="system">跟随系统</option><option value="zh-CN" data-language-name>简体中文</option><option value="zh-TW" data-language-name>繁體中文</option><option value="en" data-language-name>English</option><option value="ja" data-language-name>日本語</option><option value="ko" data-language-name>한국어</option><option value="de" data-language-name>Deutsch</option><option value="fr" data-language-name>Français</option><option value="es" data-language-name>Español</option><option value="pt-BR" data-language-name>Português (Brasil)</option><option value="ru" data-language-name>Русский</option><option value="it" data-language-name>Italiano</option><option value="tr" data-language-name>Türkçe</option></select></div>
+        <select id="language" data-bind="language"><option value="system">跟随系统</option><option value="en" data-language-name>English</option><option value="vi" data-language-name>Tiếng Việt</option><option value="zh-CN" data-language-name>简体中文</option></select></div>
       <h3>外观</h3>
       <div class="card stack"><div class="l"><span class="ic">&#xE771;</span><div><div class="t" id="themeStyleTitle">主题风格</div></div></div>
         <div class="style-tiles" id="desktopPreview" role="radiogroup" aria-labelledby="themeStyleTitle">
@@ -836,14 +859,14 @@
       <h3>桌面与启动</h3>
       <div class="card"><div class="l"><span class="ic">&#xE7E8;</span><div><div class="t">随 Windows 启动</div><div class="s keep" hidden></div></div></div><div class="toggle" role="switch" tabindex="0" data-bind="autostart"></div></div>
       <div class="group">
-        <div class="card"><div class="l"><span class="ic">&#xE90E;</span><div><div class="t">显示托盘图标</div><div class="s">关闭后，任务栏角落不再显示 PecoFence 的图标，有通知要提醒你时才暂时出现。要打开设置，再启动一次 PecoFence；要退出，点下面的“退出”</div></div></div><div class="toggle" role="switch" tabindex="0" data-bind="showTrayIcon"></div></div>
-        <div class="card child" id="quitCard" hidden><div class="l"><div><div class="t">退出 PecoFence</div><div class="s">托盘图标隐藏后，从这里退出</div></div></div><button id="quitApp">退出</button></div>
+        <div class="card"><div class="l"><span class="ic">&#xE90E;</span><div><div class="t">显示托盘图标</div><div class="s">关闭后，任务栏角落不再显示 YuuDesk 的图标，有通知要提醒你时才暂时出现。要打开设置，再启动一次 YuuDesk；要退出，点下面的“退出”</div></div></div><div class="toggle" role="switch" tabindex="0" data-bind="showTrayIcon"></div></div>
+        <div class="card child" id="quitCard" hidden><div class="l"><div><div class="t">退出 YuuDesk</div><div class="s">托盘图标隐藏后，从这里退出</div></div></div><button id="quitApp">退出</button></div>
       </div>
       <div class="group">
         <div class="card"><div class="l"><span class="ic">&#xE8A9;</span><div><div class="t" id="desktopIconsTitle">Windows 桌面图标</div><div class="s" id="desktopIconsHelp"></div></div></div>
           <select id="desktopIcons" aria-labelledby="desktopIconsTitle" aria-describedby="desktopIconsHelp"><option value="hide">隐藏（推荐）</option><option value="showWithInbox">显示，也显示“桌面”栅栏</option><option value="showNoInbox">显示，不显示“桌面”栅栏</option></select></div>
         <div class="card child" id="desktopIconsPicCard"><div class="l"><div id="desktopIconsPic" aria-hidden="true"></div><div><div class="t" id="desktopIconsPicTitle"></div><div class="s" id="desktopIconsPicHelp"></div></div></div></div>
-        <div class="card child" id="keepIconsCard"><div class="l"><div><div class="t">退出 PecoFence 时保持 Windows 桌面图标隐藏</div><div class="s">打开后，下次登录时桌面图标不会闪现。PecoFence 没有运行时桌面上没有图标；要恢复，右键桌面选“查看”→“显示桌面图标”</div></div></div><div class="toggle" role="switch" tabindex="0" data-bind="keepIconsHidden"></div></div>
+        <div class="card child" id="keepIconsCard"><div class="l"><div><div class="t">退出 YuuDesk 时保持 Windows 桌面图标隐藏</div><div class="s">打开后，下次登录时桌面图标不会闪现。YuuDesk 没有运行时桌面上没有图标；要恢复，右键桌面选“查看”→“显示桌面图标”</div></div></div><div class="toggle" role="switch" tabindex="0" data-bind="keepIconsHidden"></div></div>
       </div>
       <div class="card"><div class="l"><span class="ic">&#xE8B3;</span><div><div class="t">在桌面空白处拖出矩形时显示“新建栅栏”按钮</div><div class="s">松开鼠标后在矩形旁边显示“新建栅栏”和“在此显示文件夹…”，几秒后消失。关闭后拖出矩形只用来框选</div></div></div><div class="toggle" role="switch" tabindex="0" data-bind="offerNewFence"></div></div>
       <div class="card" id="perDesktopCard"><div class="l"><span class="ic">&#xE7C4;</span><div><div class="t">每个虚拟桌面各用一套栅栏</div><div class="s">打开后，新建的栅栏只在当前虚拟桌面显示。已有的栅栏不变，可以在栅栏右键菜单或“栅栏”页里改</div></div></div><div class="toggle" role="switch" tabindex="0" data-bind="perDesktopFences"></div></div>
@@ -914,6 +937,56 @@
       <div class="picker"><span class="fence-dot" id="fenceDot" aria-hidden="true"></span><select id="fenceSel" aria-label="选择栅栏"></select><span class="picker-count" id="fenceBadge"></span></div>
       <p class="picker-note" id="fenceHostNote">外观、锁定和自动高度对整组标签页生效</p>
       <div class="card" id="fenceEmpty" style="display:none"><div class="s" id="fenceEmptyText">桌面上还没有栅栏。可以从托盘菜单新建，或在桌面空白处拖出一个矩形。</div></div>
+      <div class="card" id="batchCard">
+        <div class="l"><span class="ic">&#xE762;</span><div><div class="t">批量编辑栅栏</div><div class="s" id="batchHint">勾选两个以上栅栏，一次改好它们的外观与布局，只写一次配置、一次撤销</div></div></div>
+        <div class="batch-bar">
+          <label class="batch-check"><input type="checkbox" id="batchAll"> <span id="batchAllText">全选</span></label>
+          <button type="button" id="batchScreen">选择本屏</button>
+          <button type="button" id="batchKind">按类型选择</button>
+          <button type="button" id="batchNone">清除</button>
+          <span class="batch-count" id="batchCount"></span>
+        </div>
+        <div class="batch-list" id="batchList"></div>
+      </div>
+      <div class="card stack" id="batchPanel" style="display:none">
+        <div class="l"><span class="ic">&#xE8C8;</span><div><div class="t" id="batchPanelTitle">正在批量编辑</div><div class="s">改动只作用于勾选的栅栏；值不同的项显示“不同”，不动它就不改</div></div></div>
+        <div class="batch-grid">
+          <label class="batch-field"><span>不透明度</span><select data-batch="opacity"><option value="">不同 / 不改</option><option value="transparent">全透明</option><option value="clear">更透明</option><option value="default">默认</option><option value="solid">更厚实</option></select></label>
+          <label class="batch-field"><span>色调</span><select data-batch="tint"><option value="">不同 / 不改</option><option value="null">无</option></select></label>
+          <label class="batch-field"><span>图标大小</span><select data-batch="iconSize"><option value="">不同 / 不改</option><option value="32">32</option><option value="48">48</option><option value="64">64</option><option value="96">96</option><option value="128">128</option></select></label>
+          <label class="batch-field"><span>图标间距</span><select data-batch="spacingPx"><option value="">不同 / 不改</option><option value="-12">紧凑</option><option value="0">标准</option><option value="16">宽松</option></select></label>
+          <label class="batch-field"><span>视图</span><select data-batch="layout"><option value="">不同 / 不改</option><option value="icons">图标</option><option value="list">列表</option><option value="details">详细信息</option></select></label>
+          <label class="batch-field"><span>排序</span><select data-batch="sort"><option value="">不同 / 不改</option><option value="manual">手动</option><option value="name">按名称</option><option value="type">按类型</option><option value="date">按日期</option><option value="size">按大小</option><option value="openCount">按打开次数</option></select></label>
+          <label class="batch-field"><span>标题栏</span><select data-batch="titleOnHover"><option value="">不同 / 不改</option><option value="default">跟随常规</option><option value="always">始终显示</option><option value="hover">悬停显示</option><option value="never">不显示</option></select></label>
+          <label class="batch-field"><span>标签页颜色</span><select data-batch="tabColor"><option value="">不同 / 不改</option><option value="null">跟随色调</option></select></label>
+        </div>
+        <div class="batch-toggles">
+          <label class="batch-check"><input type="checkbox" data-batch-toggle="foldersFirst"> <span>文件夹优先</span></label>
+          <label class="batch-check"><input type="checkbox" data-batch-toggle="locked"> <span>锁定位置</span></label>
+        </div>
+        <div class="batch-actions">
+          <button type="button" id="batchRollAll">全部收起</button>
+          <button type="button" id="batchUnrollAll">全部展开</button>
+          <button type="button" id="batchLockAll">全部锁定</button>
+          <button type="button" id="batchUnlockAll">全部解锁</button>
+          <button type="button" id="batchResetLook">重置外观</button>
+        </div>
+      </div>
+      <div class="card stack" id="organizeCard">
+        <div class="l"><span class="ic">&#xE895;</span><div><div class="t">一键整理桌面（不依赖 AI）</div><div class="s">按名称、类型、安装目录和快捷方式目标把图标分进最合适的栅栏，再排齐。改动前会自动留一份快照，随时可撤销</div></div></div>
+        <div class="batch-actions">
+          <button type="button" class="accent" id="organizeEverything">全部整理</button>
+          <button type="button" id="organizeSortApps">只把应用归类</button>
+        </div>
+        <div class="batch-toggles">
+          <label class="batch-check"><input type="checkbox" id="orgRoute" checked> <span>归类项目</span></label>
+          <label class="batch-check"><input type="checkbox" id="orgSort" checked> <span>整理顺序</span></label>
+          <label class="batch-check"><input type="checkbox" id="orgFit" checked> <span>调整尺寸</span></label>
+          <label class="batch-check"><input type="checkbox" id="orgAlign" checked> <span>对齐网格</span></label>
+          <label class="batch-check"><input type="checkbox" id="orgWidgets" checked> <span>归拢小工具</span></label>
+          <label class="batch-check"><input type="checkbox" id="orgCompact"> <span>收起次要栅栏</span></label>
+        </div>
+      </div>
       <div id="fenceBody">
       <div class="card"><div class="l"><span class="ic">&#xE8AC;</span><div><div class="t">栅栏名称</div></div></div>
         <input type="text" id="fenceTitle" data-fence="title" maxlength="120"></div>
@@ -1039,7 +1112,7 @@
       <p class="page-lede">便签、时钟、天气这些小工具来自插件商店，放在栅栏里，和普通栅栏一样可以移动、吸附和收起。连不上插件商店时，已有的便签和时钟照常能用。</p>
       <div class="group">
         <div class="card"><div class="l"><span class="ic">&#xEA86;</span><div><div class="t">小工具</div><div class="s">关闭后，桌面上的小工具都不显示，脚本也全部停下</div><div class="s caution" id="toolsHeld" hidden></div></div></div><div class="toggle" role="switch" tabindex="0" data-bind="tools.enabled"></div></div>
-        <div class="card child"><div class="l"><div><div class="t">用自己的脚本</div><div class="s">运行你选的脚本（PowerShell、Python、批处理等），把它打印的文字显示在栅栏里。脚本最多运行 10 秒（一直运行的除外），不弹出窗口。PecoFence 本身不会为脚本联网</div></div></div><div class="actions"><button id="scriptGuide">写法说明</button><button id="newScript">选择脚本…</button></div></div>
+        <div class="card child"><div class="l"><div><div class="t">用自己的脚本</div><div class="s">运行你选的脚本（PowerShell、Python、批处理等），把它打印的文字显示在栅栏里。脚本最多运行 10 秒（一直运行的除外），不弹出窗口。YuuDesk 本身不会为脚本联网</div></div></div><div class="actions"><button id="scriptGuide">写法说明</button><button id="newScript">选择脚本…</button></div></div>
       </div>
       <div id="pluginsPart">
         <h3 id="plugins">插件</h3>
@@ -1085,17 +1158,17 @@
       <header class="page-header"><h2>关于</h2></header>
       <div class="about-head">
         <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true"><path d="M27 8H14a6 6 0 0 0-6 6v13M37 8h13a6 6 0 0 1 6 6v13M8 37v13a6 6 0 0 0 6 6h13M56 37v13a6 6 0 0 1-6 6H37" fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round"/><rect x="22" y="22" width="8" height="8" rx="2" fill="currentColor"/><rect x="35" y="22" width="8" height="8" rx="2" fill="currentColor" opacity=".65"/><rect x="22" y="35" width="8" height="8" rx="2" fill="currentColor" opacity=".65"/><rect x="35" y="35" width="8" height="8" rx="2" fill="currentColor"/></svg>
-        <div><div class="name">PecoFence <span id="ver"></span></div><div class="s">开源的 Windows 桌面整理工具</div><div class="s">Apache 2.0 许可证</div><div class="s" id="memDetail">—</div></div>
+        <div><div class="name">YuuDesk <span id="ver"></span></div><div class="s">开源的 Windows 桌面整理工具</div><div class="s">Apache 2.0 许可证</div><div class="s" id="memDetail">—</div></div>
       </div>
       <div class="card" id="updateCard" hidden><div class="l"><span class="ic">&#xE895;</span><div><div class="t">更新</div><div class="s keep" id="updateStatus"></div></div></div><div class="actions"><button id="updateSite" hidden>打开下载页</button><button id="updateAction"></button></div></div>
       <div class="card" id="updateAutoCard" hidden><div class="l"><span class="ic">&#xE823;</span><div><div class="t">自动检查更新</div><div class="s">每天检查一次有没有新版本，有新版本时提醒一次</div></div></div><div class="toggle" role="switch" tabindex="0" data-bind="autoCheckUpdates"></div></div>
-      <div class="card"><div class="l"><span class="ic">&#xE9D2;</span><div><div class="t">帮助改进 PecoFence</div><div class="s keep">发送匿名的使用统计，例如用了哪些功能。文件名、路径和你输入的文字不会发送。</div></div></div><div class="toggle" role="switch" tabindex="0" data-bind="usageStats"></div></div>
+      <div class="card"><div class="l"><span class="ic">&#xE9D2;</span><div><div class="t">帮助改进 YuuDesk</div><div class="s keep">发送匿名的使用统计，例如用了哪些功能。文件名、路径和你输入的文字不会发送。</div></div></div><div class="toggle" role="switch" tabindex="0" data-bind="usageStats"></div></div>
       <div class="card"><div class="l"><span class="ic">&#xE897;</span><div><div class="t">使用手册</div><div class="s">每个功能都有动画演示</div></div></div><button id="openManual">打开</button></div>
-      <div class="card" id="rateCard" hidden><div class="l"><span class="ic">&#xE719;</span><div><div class="t">给 PecoFence 评分</div><div class="s">在 Microsoft Store 给它打个分，几秒钟就好。</div></div></div><button id="rateStore">去评分</button></div>
-      <div class="card"><div class="l"><span class="ic">&#xE734;</span><div><div class="t">喜欢 PecoFence 吗？</div><div class="s">你的支持能让更多人发现它。</div></div></div><button id="starRepo">在 GitHub 点 Star</button></div>
+      <div class="card" id="rateCard" hidden><div class="l"><span class="ic">&#xE719;</span><div><div class="t">给 YuuDesk 评分</div><div class="s">在 Microsoft Store 给它打个分，几秒钟就好。</div></div></div><button id="rateStore">去评分</button></div>
+      <div class="card"><div class="l"><span class="ic">&#xE734;</span><div><div class="t">喜欢 YuuDesk 吗？</div><div class="s">你的支持能让更多人发现它。</div></div></div><button id="starRepo">在 GitHub 点 Star</button></div>
       <h3 id="feedbackHeading">反馈</h3>
       <p class="page-lede">遇到问题或有什么想法，写在这里发给开发者，每条都会看。</p>
-      <div class="fb-note" id="fbCrashNote" role="note" hidden><span class="ic">&#xE7BA;</span><span>PecoFence 上次意外关闭了，那次的日志会一起发送。如果还记得当时在做什么，请写在下面。</span></div>
+      <div class="fb-note" id="fbCrashNote" role="note" hidden><span class="ic">&#xE7BA;</span><span>YuuDesk 上次意外关闭了，那次的日志会一起发送。如果还记得当时在做什么，请写在下面。</span></div>
       <div class="card stack fb-form">
         <div class="l"><span class="ic">&#xED15;</span><div><div class="t" id="fbKindTitle">类型</div></div></div>
         <div class="fb-kinds" role="radiogroup" aria-labelledby="fbKindTitle">
@@ -1112,7 +1185,7 @@
         <summary><div class="l"><span class="ic">&#xE7B3;</span><div><div class="t">查看要发送的内容</div></div></div><span class="ic chev">&#xE70D;</span></summary>
         <pre class="fb-preview" id="fbPreview"></pre>
       </details>
-      <div class="fb-foot"><div class="s">反馈只会发给 PecoFence 开发者。</div>
+      <div class="fb-foot"><div class="s">反馈只会发给 YuuDesk 开发者。</div>
         <button type="button" class="accent" id="fbSend"><span class="idle">发送</span><span class="busy">正在发送…</span></button></div>
       <h3>疑难解答</h3>
       <div class="card"><div class="l"><span class="ic">&#xE90F;</span><div><div class="t">修复 Windows 桌面图标</div><div class="s keep" id="desktopIconsStatus"></div></div></div>
@@ -1132,7 +1205,7 @@
   // Windows 11 switches carry an On/Off caption; clicking it toggles like the switch itself.
   document.querySelectorAll('.card > .toggle').forEach(toggle => {
     const wrap = document.createElement('div');
-    wrap.className = 'switch';
+    wrap.className = 'switch-row';
     wrap.innerHTML = '<span class="switch-label" aria-hidden="true"><span class="on-t"></span><span class="off-t"></span></span>';
     toggle.replaceWith(wrap);
     wrap.prepend(toggle);
@@ -2150,7 +2223,7 @@
       install: [t("安装"), () => plAsked(p)], confirm: [t("更新插件"), () => plAsked(p)],
       add: [t("添加到桌面"), () => send({ type: 'action', name: 'pluginAdd', id: p.id })],
       disabled: [plRemoveLabel(p), () => plAskUninstall(p)],
-      busy: [t("正在下载…"), null], newer: [t("需要更新 PecoFence"), null], installed: [t("已在桌面上"), null],
+      busy: [t("正在下载…"), null], newer: [t("需要更新 YuuDesk"), null], installed: [t("已在桌面上"), null],
     }[p.state] || [];
     if (!text) return '';
     b.textContent = text;
@@ -2459,7 +2532,7 @@
     }
     renderPeekHotkey();
     renderHoverSpeed();
-    // 「退出 PecoFence」 is in the tray menu: its card shows while the icon is hidden.
+    // 「退出 YuuDesk」 is in the tray menu: its card shows while the icon is hidden.
     reveal(document.getElementById('quitCard'), !state.settings.showTrayIcon);
     // While the icon is hidden no text sends the user to its menu.
     document.getElementById('fenceEmptyText').textContent = state.settings.showTrayIcon ? t("桌面上还没有栅栏。可以从托盘菜单新建，或在桌面空白处拖出一个矩形。") : t("桌面上还没有栅栏。可以在桌面空白处拖出一个矩形来新建。");
@@ -2891,8 +2964,114 @@
     const vdOn = desktops.find(d => bound.some(b => b.toUpperCase() === d.id.toUpperCase()));
     vdSel.value = vdOn ? vdOn.id : '';
     vdSel.onchange = () => setFence(f.id, 'virtualDesktops', vdSel.value || 'all');
+    renderBatch();
     ringFence();
   }
+  // 批量编辑 (Batch Edit): pick two or more fences with the checks; the panel below shows the
+  // value the picked fences share (or "不同 / 不改" when they differ) and, on change, posts one
+  // `setFences` change set — one config save, one undo. Quick tasks (roll/lock/reset) use it too.
+  const batchSel = new Set();
+  let batchKindIndex = 0;
+  const batchFences = () => (state.fences || []).filter(f => batchSel.has(f.id));
+  const batchValue = (prop) => {
+    const fs = batchFences();
+    if (!fs.length) return { mixed: true, value: null };
+    const norm = v => JSON.stringify(v === undefined ? null : v);
+    const first = norm(fs[0][prop]);
+    return fs.every(f => norm(f[prop]) === first) ? { mixed: false, value: fs[0][prop] === undefined ? null : fs[0][prop] } : { mixed: true, value: null };
+  };
+  function renderBatchList() {
+    const list = document.getElementById('batchList');
+    if (!list) return;
+    const fences = state.fences || [];
+    const html = fences.map(f => `<label><input type="checkbox" data-batch-id="${esc(f.id)}" ${batchSel.has(f.id) ? 'checked' : ''}> ${esc(fenceOption(f))}</label>`).join('');
+    if (list.innerHTML !== html) list.innerHTML = html;
+    list.querySelectorAll('input[data-batch-id]').forEach(cb => {
+      cb.onchange = () => { if (cb.checked) batchSel.add(cb.dataset.batchId); else batchSel.delete(cb.dataset.batchId); renderBatch(); };
+    });
+    const all = document.getElementById('batchAll');
+    if (all) all.checked = fences.length > 0 && fences.every(f => batchSel.has(f.id));
+    const c = document.getElementById('batchCount');
+    if (c) c.textContent = batchSel.size ? tf("已选 {0} 个", batchSel.size) : '';
+  }
+  function renderBatch() {
+    if (!state || !state.fences) return;
+    const ids = new Set((state.fences || []).map(f => f.id));
+    for (const id of [...batchSel]) if (!ids.has(id)) batchSel.delete(id);
+    renderBatchList();
+    const panel = document.getElementById('batchPanel');
+    const active = batchSel.size >= 2;
+    if (panel) panel.style.display = active ? '' : 'none';
+    const note = document.getElementById('batchHint');
+    if (note) note.textContent = active ? tf("正在批量编辑 {0} 个栅栏", batchSel.size) : t("勾选两个以上栅栏，一次改好它们的外观与布局，只写一次配置、一次撤销");
+    if (!active) return;
+    panel.querySelectorAll('select[data-batch]').forEach(sel => {
+      const prop = sel.dataset.batch;
+      const { mixed, value } = batchValue(prop);
+      const v = mixed ? '' : (value == null ? ((prop === 'tint' || prop === 'tabColor') ? 'null' : '') : String(value));
+      sel.value = [...sel.options].some(o => o.value === v) ? v : '';
+      sel.onchange = () => {
+        if (sel.value === '') return; // 「不同 / 不改」
+        const val = sel.value === 'null' ? null : (['iconSize', 'spacingPx'].includes(prop) ? Number(sel.value) : sel.value);
+        batchApply([{ prop, value: val }]);
+      };
+    });
+    panel.querySelectorAll('input[data-batch-toggle]').forEach(cb => {
+      const prop = cb.dataset.batchToggle;
+      const { mixed, value } = batchValue(prop);
+      cb.indeterminate = mixed;
+      cb.checked = mixed ? false : !!value;
+      cb.onchange = () => batchApply([{ prop, value: cb.checked }]);
+    });
+  }
+  function batchApply(changes) {
+    const ids = [...batchSel];
+    if (ids.length < 2 || !changes.length) return;
+    const all = [];
+    for (const id of ids) for (const c of changes) all.push({ id, prop: c.prop, value: c.value });
+    send({ type: 'setFences', what: 'apply_to_all', changes: all });
+    toast(tf("已改好 {0} 个栅栏", ids.length));
+  }
+  function batchAction(prop, value) { if (batchSel.size >= 1) batchApply([{ prop, value }]); }
+  document.getElementById('batchAll').onchange = (e) => {
+    batchSel.clear();
+    if (e.target.checked) (state.fences || []).forEach(f => batchSel.add(f.id));
+    renderBatch();
+  };
+  document.getElementById('batchNone').onclick = () => { batchSel.clear(); renderBatch(); };
+  document.getElementById('batchScreen').onclick = () => { batchSel.clear(); (state.fences || []).forEach(f => { if (f.monitorConnected !== false && f.onCurrentDesktop !== false) batchSel.add(f.id); }); renderBatch(); };
+  document.getElementById('batchKind').onclick = () => {
+    const kinds = ['virtual', 'inbox', 'portal'];
+    const kind = kinds[batchKindIndex % kinds.length]; batchKindIndex++;
+    batchSel.clear();
+    (state.fences || []).forEach(f => { if ((f.kind || 'virtual') === kind) batchSel.add(f.id); });
+    renderBatch();
+  };
+  document.getElementById('batchRollAll').onclick = () => batchAction('rolledUp', true);
+  document.getElementById('batchUnrollAll').onclick = () => batchAction('rolledUp', false);
+  document.getElementById('batchLockAll').onclick = () => batchAction('locked', true);
+  document.getElementById('batchUnlockAll').onclick = () => batchAction('locked', false);
+  document.getElementById('batchResetLook').onclick = () => batchApply([
+    { prop: 'opacity', value: 'default' }, { prop: 'tint', value: null },
+    { prop: 'tintTitleOnly', value: false }, { prop: 'titleColor', value: 'theme' },
+    { prop: 'titleSize', value: 'normal' }, { prop: 'titleOnHover', value: 'default' },
+    { prop: 'transparentOnHover', value: false },
+  ]);
+  // 一键整理: the deterministic organizer. `steps` limits it to the ticked boxes; the host always
+  // saves a `before-auto-organize` snapshot first.
+  function organizeNow(steps) {
+    send({ type: 'organize', steps });
+    toast(t("正在整理，稍候会自动留一份快照…"));
+  }
+  document.getElementById('organizeEverything').onclick = () => {
+    const steps = [];
+    for (const [id, name] of [['orgRoute', 'route_items'], ['orgSort', 'sort_contents'], ['orgFit', 'fit_dimensions'], ['orgAlign', 'align_grid'], ['orgWidgets', 'arrange_widgets'], ['orgCompact', 'compact_secondary']]) {
+      if (document.getElementById(id).checked) steps.push(name);
+    }
+    organizeNow(steps);
+  };
+  document.getElementById('organizeSortApps').onclick = () => organizeNow(['route_items']);
+
   // 「应用到所有栅栏」: the options of one group of this fence go to every other fence, as
   // Explorer's 「应用到文件夹」 gives one folder's view to all; the notice's 撤销 sets back what
   // each fence had. The tint comes before the title colour, which can follow it. 「桌面」 while
@@ -2927,7 +3106,7 @@
     const shown = f.smart.shown || 0;
     const status = { everything: tf("现在显示 {0} 个文件", shown), folder: tf("现在显示 {0} 个文件", shown), needsEverything: t("没有找到文件"), waiting: t("正在搜索…") }[f.smart.source] || '';
     const needsText = (f.smart.spec.folders || []).length ? t("用了 Everything 语法，需要先打开 Everything") : t("要搜索整台电脑，需要先打开 Everything");
-    const help = { everything: t("由 Everything 搜索；文件夹有变化或每过一分钟就重新搜一次"), folder: t("Everything 没有运行，由 PecoFence 读这个文件夹；有变化时自动更新"), needsEverything: needsText, waiting: '' }[f.smart.source] || '';
+    const help = { everything: t("由 Everything 搜索；文件夹有变化或每过一分钟就重新搜一次"), folder: t("Everything 没有运行，由 YuuDesk 读这个文件夹；有变化时自动更新"), needsEverything: needsText, waiting: '' }[f.smart.source] || '';
     document.getElementById('smartStatus').textContent = [status, help].filter(Boolean).join(' · ');
     const evBtn = document.getElementById('smartEverythingBtn');
     const needs = f.smart.source === 'needsEverything' && (everything === 'installed' || everything === 'missing');
@@ -3482,7 +3661,7 @@
   document.getElementById('copyAiPrompt').onclick = () => {
     const cli = (state && state.cliCommand) || 'pecofence-cli';
     const field = document.createElement('textarea');
-    field.value = tf("请用 PecoFence 的命令行工具帮我整理 Windows 桌面。PecoFence 正在运行，命令行工具是 `{0}`。先运行 `{0} skill` 阅读使用说明，再查看桌面上的项目和现有的栅栏，动手前先导出一份配置备份。然后告诉我你的整理方案：新建哪些栅栏，哪些项目放到哪里，为以后出现的新文件添加哪些整理规则。等我同意后再执行。", cli);
+    field.value = tf("请用 YuuDesk 的命令行工具帮我整理 Windows 桌面。YuuDesk 正在运行，命令行工具是 `{0}`。先运行 `{0} skill` 阅读使用说明，再查看桌面上的项目和现有的栅栏，动手前先导出一份配置备份。然后告诉我你的整理方案：新建哪些栅栏，哪些项目放到哪里，为以后出现的新文件添加哪些整理规则。等我同意后再执行。", cli);
     field.setAttribute('readonly', '');
     field.style.cssText = 'position:fixed;opacity:0;pointer-events:none';
     document.body.append(field);
@@ -3514,9 +3693,9 @@
     status.textContent =
       s === 'checking' ? t("正在检查更新…")
       : s === 'upToDate' ? t("已是最新版本")
-      : s === 'available' ? (install ? tf("有新版本 {0}。安装时 PecoFence 会先退出，装好后自动重新打开。", version) : tf("有新版本 {0}", version))
+      : s === 'available' ? (install ? tf("有新版本 {0}。安装时 YuuDesk 会先退出，装好后自动重新打开。", version) : tf("有新版本 {0}", version))
       : s === 'downloading' ? t("正在下载新版本…")
-      : s === 'checkFailed' ? t("请稍后再试，或到 pecofence.jiang.jp 下载最新版本：没能连上 GitHub 和 PecoFence 网站，检查不了更新。")
+      : s === 'checkFailed' ? t("请稍后再试，或到 pecofence.jiang.jp 下载最新版本：没能连上 GitHub 和 YuuDesk 网站，检查不了更新。")
       : s === 'downloadFailed' ? t("请稍后再试，或到 pecofence.jiang.jp 下载最新版本：没能下载新版本。")
       : '';
     status.classList.toggle('busy', s === 'checking' || s === 'downloading');
@@ -3550,8 +3729,8 @@
   function renderStartupNote() {
     const note = {
       DisabledByUser: t("已在 Windows 设置 › 应用 › 启动（或任务管理器）中关闭，只能在那里重新打开。点开关会打开该页面。"),
-      DisabledByPolicy: t("已被管理员或组策略关闭，PecoFence 无法打开。"),
-      EnabledByPolicy: t("已被管理员或组策略打开，PecoFence 无法关闭。"),
+      DisabledByPolicy: t("已被管理员或组策略关闭，YuuDesk 无法打开。"),
+      EnabledByPolicy: t("已被管理员或组策略打开，YuuDesk 无法关闭。"),
     }[state.startupState] || '';
     // The switch's help line (its id is the switch's aria-describedby).
     const el = document.querySelector('[data-bind=autostart]').closest('.card').querySelector('.s');
@@ -3586,15 +3765,15 @@
     select.querySelector('option[value=showWithInbox]').disabled = arranged;
     select.value = value;
     document.getElementById('desktopIconsHelp').textContent = {
-      hide: t("Windows 自己的图标不显示，桌面上的文件都由 PecoFence 显示"),
-      showWithInbox: t("Windows 照常显示桌面上的所有文件，PecoFence 的栅栏也显示它们"),
-      showNoInbox: t("Windows 照常显示桌面上的所有文件，PecoFence 的栅栏也显示它们"),
+      hide: t("Windows 自己的图标不显示，桌面上的文件都由 YuuDesk 显示"),
+      showWithInbox: t("Windows 照常显示桌面上的所有文件，YuuDesk 的栅栏也显示它们"),
+      showNoInbox: t("Windows 照常显示桌面上的所有文件，YuuDesk 的栅栏也显示它们"),
     }[value];
     document.getElementById('desktopIconsPic').innerHTML = desktopIconsPicture(value !== 'hide', value === 'showWithInbox' || (value === 'hide' && !arranged));
     document.getElementById('desktopIconsPicTitle').textContent = value === 'hide' ? t("每个文件只显示一次") : t("栅栏里的文件会显示两次");
     document.getElementById('desktopIconsPicHelp').textContent = {
       hide: arranged
-        ? t("归了类的在栅栏里，其他的在桌面上。回收站等系统图标也由 PecoFence 显示")
+        ? t("归了类的在栅栏里，其他的在桌面上。回收站等系统图标也由 YuuDesk 显示")
         : t("归了类的在栅栏里，其他的在“桌面”栅栏里。回收站等系统图标也在“桌面”栅栏里"),
       showWithInbox: t("栅栏里一个图标，Windows 桌面上还有一个，两个图标是同一个文件。没有归类的文件也在“桌面”栅栏里再显示一次"),
       showNoInbox: arranged
@@ -3956,7 +4135,7 @@
       else if (r.everything) spec.everything = r.everything;
     }
     if (all) spec.folders = [];
-    // 任一 with an Everything text: a row only PecoFence tests (or Everything only roughly) would
+    // 任一 with an Everything text: a row only YuuDesk tests (or Everything only roughly) would
     // let every file of the folders in, so the host refuses such a search (SmartSpec::problem).
     if (spec.match === 'any' && spec.everything) {
       const rough = [...w.querySelectorAll('.se-row')].find(el => {
@@ -4107,7 +4286,7 @@
       // A folder search needs Everything only for its Everything syntax.
       const folders = se.countSpec && se.countSpec.folders.length;
       seCountLine(esc(folders ? t("用了 Everything 语法，需要先打开 Everything") : t("要搜索整台电脑，需要先打开 Everything")), '', button);
-    } else if (m.source === 'folder') seCountLine(num(t("现在找到 {0} 个文件")), how(t("Everything 没有运行，由 PecoFence 读文件夹"), m.readOnly ? tf("文件很多，只读了其中的 {0} 个", m.readOnly) : '', more));
+    } else if (m.source === 'folder') seCountLine(num(t("现在找到 {0} 个文件")), how(t("Everything 没有运行，由 YuuDesk 读文件夹"), m.readOnly ? tf("文件很多，只读了其中的 {0} 个", m.readOnly) : '', more));
     else seCountLine(num(t("现在找到 {0} 个文件")), how(t("由 Everything 搜索"), m.checkedNewest ? tf("文件很多，只检查了最新的 {0} 个", m.checkedNewest) : '', more));
   }
   function seShowError(text, at, row) {
@@ -4264,8 +4443,8 @@
       const was = state && state.peekHotkey ? [state.settings.peek.enabled, state.peekHotkey.chosen] : null;
       if (was && m.peekHotkey && (was[0] !== m.settings.peek.enabled || !sameKey(was[1], m.peekHotkey.chosen))) peekRecorder.error = '';
       state = m;
-      state.settings.language ||= 'zh-CN';
-      const languageChanged = i18n.set(m.locale || 'zh-CN', m.translations);
+      state.settings.language ||= 'en';
+      const languageChanged = i18n.set(m.locale || 'en', m.translations);
       translateStatic();
       if (languageChanged) {
         fitMarks();

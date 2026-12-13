@@ -38,17 +38,16 @@ use super::*;
 /// Kept beside config.json, so each test instance has its own.
 const FILE: &str = "notices.json";
 /// The what's-new notice of this build: bumped when a release brings one of its own
-/// (1: 0.3.0, 2: 0.5.2). A first start records it as seen, so new users get the tips instead.
-const WHATS_NEW: u32 = 2;
+/// (1: 0.3.0, 2: 0.5.2, 3: 1.0.1-beta). A first start records it as seen, so new users get the
+/// tips instead.
+const WHATS_NEW: u32 = 3;
 /// The release the what's-new notice is about, as its title names it: major.minor, since
-/// people come to it from several versions (0.4.0, 0.5.0, 0.5.1). The test
+/// people come to it from several versions (0.4.0, 0.5.0, 0.5.6). The test
 /// `the_whats_new_card_is_about_this_release` fails once the workspace version is past it.
-const WHATS_NEW_RELEASE: &str = "0.5";
+const WHATS_NEW_RELEASE: &str = "1.0";
 /// The what's-new notice's lines (at most three, the most useful first) and its button.
-const WHATS_NEW_LINES: &str = "· 小工具现在从插件商店安装：便签、时钟、天气、待办等，也可以自己写\n· 图标的右键菜单里多了“以管理员身份运行”\n· “电脑状态”现在也显示显卡";
-const WHATS_NEW_BUTTON: &str = "看看小工具";
-/// The settings page element the what's-new notice scrolls to: the heading of the plugin list.
-const PLUGIN_LIST: &str = "plugins";
+const WHATS_NEW_LINES: &str = "· “YuuDesk 快捷面板”：按 Ctrl+Alt+H 打开，常用开关、截图、整理桌面都在这\n· “私人保险箱”：给栅栏设个密码，锁上后里面的文件谁也看不到\n· 选中图标按空格，不打开程序就能预览内容";
+const WHATS_NEW_BUTTON: &str = "试试快捷面板";
 /// The settings page element the 对话框跳转 notice scrolls to.
 const DIALOG_JUMP_DEMO: &str = "dialogJumpDemo";
 
@@ -479,7 +478,7 @@ impl App {
         use pecofence_core::i18n::{format, text};
         Some(match which {
             Welcome::WhatsNew => (
-                format("PecoFence {0} 的新功能", &[WHATS_NEW_RELEASE.to_string()]),
+                format("YuuDesk {0} 的新功能", &[WHATS_NEW_RELEASE.to_string()]),
                 text(WHATS_NEW_LINES).to_string(),
                 text(WHATS_NEW_BUTTON),
             ),
@@ -491,7 +490,7 @@ impl App {
                 (
                     format("让对话框跳到“{0}”？", std::slice::from_ref(&name)),
                     format(
-                        "资源管理器里正开着“{0}”。PecoFence 可以让这个对话框跳过去，以后从资源管理器切回对话框时也会自动跳。",
+                        "资源管理器里正开着“{0}”。YuuDesk 可以让这个对话框跳过去，以后从资源管理器切回对话框时也会自动跳。",
                         &[name],
                     ),
                     text("跳过去并开启"),
@@ -829,7 +828,10 @@ impl App {
         match which {
             Welcome::Tip(i) if i + 1 < self.tips().len() => self.show_welcome(Welcome::Tip(i + 1)),
             Welcome::Tip(_) => self.open_manual(),
-            Welcome::WhatsNew => self.open_settings_page("tools", Some(PLUGIN_LIST)),
+            Welcome::WhatsNew => {
+                // The card names the Hub: its button opens it.
+                self.queue.push(Command::OpenHub { toggle: false });
+            }
             Welcome::DialogJumpOn => self.open_settings_page("peek", Some(DIALOG_JUMP_DEMO)),
             Welcome::RuleAdded { .. } => self.open_settings_page("rules", None),
             Welcome::DialogJump { dialog, dir } => {

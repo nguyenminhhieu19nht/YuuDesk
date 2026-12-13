@@ -15,16 +15,6 @@ https://github.com/user-attachments/assets/c827f059-cfd7-4f6a-bed3-8b00411a7220
 
 <p align="center">
   <strong>English</strong>
-  &nbsp;·&nbsp; <a href="docs/readme/README.zh-CN.md">简体中文</a>
-  &nbsp;·&nbsp; <a href="docs/readme/README.zh-TW.md">繁體中文</a>
-  &nbsp;·&nbsp; <a href="docs/readme/README.ja.md">日本語</a>
-  &nbsp;·&nbsp; <a href="docs/readme/README.ko.md">한국어</a>
-  &nbsp;·&nbsp; <a href="docs/readme/README.de.md">Deutsch</a>
-  &nbsp;·&nbsp; <a href="docs/readme/README.fr.md">Français</a>
-  &nbsp;·&nbsp; <a href="docs/readme/README.es.md">Español</a>
-  &nbsp;·&nbsp; <a href="docs/readme/README.pt-BR.md">Português (Brasil)</a>
-  &nbsp;·&nbsp; <a href="docs/readme/README.ru.md">Русский</a>
-  &nbsp;·&nbsp; <a href="docs/readme/README.it.md">Italiano</a>
 </p>
 
 ---
@@ -105,6 +95,23 @@ then drag a tab out when you want the extra room.
 
 ![Merging two fences into tabs, switching between Project and Ideas, then dragging a tab out into its own fence.](docs/assets/tabs.gif)
 
+### One panel for the everyday switches.
+
+**Ctrl + Alt + H** opens the **Quick Control Hub**, the “PecoFence Shortcut”: every common
+switch in one panel — show or hide the fences, icon size, theme, roll-up, the sorting rules —
+with a screenshot button, *organize now*, and one switch per fence. Its **Pin the shortcut to
+the desktop** puts a shortcut beside your icons, and `--hub` / `--shortcut` open it from a
+script or the taskbar.
+
+**A private box** keeps a fence's contents behind a password: right-click a fence's title →
+**Make it a private box…**, then **Lock the private box**. While locked it shows only
+「This private box is locked」 and an **Open the private box** row, takes no dropped files, and
+shows nothing until the password is entered. Right-click again to change the password or
+remove the box; your files stay where they are.
+
+**Space** previews a selected icon without opening a program: pictures, text, and a file's
+facts, in PecoFence's own window when QuickLook or Seer is not running.
+
 ### Your desktop, one shortcut away.
 
 Press **Ctrl + Alt + Space** to bring your fences above the current application.
@@ -141,6 +148,9 @@ More in the manual: [a set of fences for each virtual desktop](https://pecofence
 | :--- | :--- |
 | **AI + CLI** | `pecofence-cli`: **Configure it in your own words.** Change themes, transparency, icon sizes and global settings, or adjust every fence at once. |
 | **Less sorting** | Rules for file types, extensions, names, wildcards, shortcut targets, time and size. New files find their fence automatically. |
+| **One panel for everything** | The **Quick Control Hub** (Ctrl+Alt+H, the “PecoFence Shortcut”): the everyday switches, a screenshot button, *organize now*, and one switch per fence. Pin its shortcut to the desktop. |
+| **A private box** | Keep a fence's contents behind a password. Locked, it lists nothing, takes no dropped files, and shows only the lock and **Open the private box**; the password is stored as a salted hash. |
+| **A quick look** | Select an icon and press **Space** to preview pictures, text and a file's facts, with or without QuickLook or Seer. |
 | **Smart fences** | A fence that shows the live result of a search, such as the downloads of the last 7 days or every file over 1 GB. The files stay where they are. Press Ctrl+F in a folder fence or smart fence to filter it as you type. |
 | **A set for each virtual desktop** | Each Windows virtual desktop can have its own fences. Switch desktops, and the fences of that desktop fade in. |
 | **Glass that fits your desktop** | Fluent and Liquid Glass themes, light/dark modes, per-fence colors, opacity and icon tinting. |

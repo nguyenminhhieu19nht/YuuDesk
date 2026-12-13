@@ -182,7 +182,11 @@ from a few central places of the program:
   `peek_search_step`, `peek_search_page`, `peek_search_open`, `peek_search_open_row`,
   `peek_search_open_folder`, `peek_search_actions`, `peek_search_row_menu`, `apply_rules_now`,
   `open_settings`, `open_options_for_fence`, `sort_column`, `card_keys` (F6: the keyboard
-  goes to a card in the corner), `undo`, and for a plugin's fence `plugin_drop` (something
+  goes to a card in the corner), `undo`, `open_hub` (the PecoFence Shortcut's window),
+  `space_preview` (Space opened the preview), `rules_keep_updated` (the Hub's switch for
+  sorting new items), `vault_answered` (the password window was answered, whether or not the
+  password was right; never the password), and for a
+  plugin's fence `plugin_drop` (something
   was dropped on it), `plugin_drag_ended` (a drag out of one of its rows ended) and
   `plugin_line_closed` (its text box was closed).
 

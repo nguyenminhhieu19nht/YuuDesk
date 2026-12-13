@@ -525,7 +525,7 @@ fn read_installed(root: &Path, id: &str) -> Option<Installed> {
             needs = manifest.min_pecofence,
             api = manifest.api,
             running,
-            "plugins: not started, it needs a newer PecoFence"
+            "plugins: not started, it needs a newer YuuDesk"
         );
     }
     Some(Installed {
@@ -905,7 +905,7 @@ impl App {
                 disabled: Some(why),
                 ..
             }) => Some(i18n::format("已下架：{0}", std::slice::from_ref(why))),
-            Some(p) if p.newer => Some(i18n::text("需要更新 PecoFence").to_string()),
+            Some(p) if p.newer => Some(i18n::text("需要更新 YuuDesk").to_string()),
             Some(p) if p.ready => None,
             _ => Some(
                 i18n::text("这个插件还没有安装。右键这个栅栏，选“插件详情”去安装。").to_string(),
@@ -1202,7 +1202,7 @@ impl App {
         let refused = if entry.disabled.is_some() || mine.is_some_and(|p| p.disabled.is_some()) {
             Some("taken down")
         } else if list::needs_newer_app(&entry.manifest, app) {
-            Some("needs a newer PecoFence")
+            Some("needs a newer YuuDesk")
         } else if mine.is_some_and(|p| p.ready && p.manifest.version == entry.manifest.version) {
             Some("this version is installed")
         } else if !by_user && mine.is_some_and(unasked) {
@@ -1576,11 +1576,9 @@ impl App {
 
     fn plugin_removal_prompt(&self, id: &str, local: bool, notes: usize) -> String {
         let message = match (local, notes > 0) {
-            (true, false) => {
-                "从 PecoFence 移除“{0}”？它的栅栏和保存的数据会被删除，源文件夹会保留。"
-            }
+            (true, false) => "从 YuuDesk 移除“{0}”？它的栅栏和保存的数据会被删除，源文件夹会保留。",
             (true, true) => {
-                "从 PecoFence 移除“{0}”？它的栅栏和保存的数据会被删除，包括 {1} 个便签里的文字。源文件夹会保留。"
+                "从 YuuDesk 移除“{0}”？它的栅栏和保存的数据会被删除，包括 {1} 个便签里的文字。源文件夹会保留。"
             }
             (false, false) => "卸载“{0}”？它的栅栏和它保存的数据都会删掉。",
             (false, true) => "卸载“{0}”？它的栅栏和它保存的数据都会删掉，包括 {1} 个便签里的文字。",
@@ -1926,7 +1924,7 @@ impl App {
             ))
         }) {
             return self
-                .local_error("Choose a folder outside PecoFence's managed plugin directories");
+                .local_error("Choose a folder outside YuuDesk's managed plugin directories");
         }
         let reg = LocalRegistration { path: target };
         let previously_writable = self

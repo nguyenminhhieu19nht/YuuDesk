@@ -191,7 +191,7 @@ impl App {
         self.smart_editor = None;
         // The helper gets no further request and ends itself: at once when it is idle, one
         // with a copy running or a prompt up when that is through.
-        self.shell_host.borrow_mut().retire_all("PecoFence ends");
+        self.shell_host.borrow_mut().retire_all("YuuDesk ends");
         // So does the process kept for the next dialog or file operation.
         crate::shell_shot::let_kept_go();
         let windows = window::destroy_thread_windows("PecoFence.");
@@ -200,7 +200,7 @@ impl App {
             new_version,
             windows,
             ms = began.elapsed().as_millis() as u64,
-            "exit: the pipe, the hooks and the windows of this PecoFence are gone; the process alone stays (for an open that is still with Windows, or to start the new version)"
+            "exit: the pipe, the hooks and the windows of this YuuDesk are gone; the process alone stays (for an open that is still with Windows, or to start the new version)"
         );
     }
 }
@@ -471,7 +471,7 @@ impl App {
                 tracing::warn!(error = %e, "creating desktop item failed");
                 if let Some(t) = &self.tray {
                     t.show_info(
-                        "PecoFence",
+                        "YuuDesk",
                         &pecofence_core::i18n::format("无法在桌面创建项目：{0}", &[e.to_string()]),
                         true,
                     );
@@ -1167,7 +1167,7 @@ impl App {
             Err(RenameError::Io(e)) => Some(pecofence_core::i18n::format("重命名失败：{0}", &[e])),
         };
         if let (Some(text), Some(t)) = (toast, &self.tray) {
-            t.show_info("PecoFence", &text, true);
+            t.show_info("YuuDesk", &text, true);
         }
     }
 
@@ -1398,7 +1398,7 @@ impl App {
     pub(super) fn invalid_name_toast(&self) {
         if let Some(t) = &self.tray {
             t.show_info(
-                "PecoFence",
+                "YuuDesk",
                 pecofence_core::i18n::text("名称不能为空，也不能包含 \\ / : * ? \" < > |"),
                 true,
             );

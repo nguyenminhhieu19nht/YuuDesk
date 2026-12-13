@@ -420,7 +420,7 @@ impl App {
 
     pub(super) fn toast(&self, text: String) {
         if let Some(t) = &self.tray {
-            t.show_info("PecoFence", &text, true);
+            t.show_info("YuuDesk", &text, true);
         }
     }
 

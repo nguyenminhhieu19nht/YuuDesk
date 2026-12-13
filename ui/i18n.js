@@ -1,14 +1,14 @@
 // Shared catalog keys match crates/core/src/i18n.rs. No network requests at runtime.
 (() => {
-  let locale = 'zh-CN', messages = {};
+  let locale = 'en', messages = {};
   // A key may start with a gettext-style context ending in U+0004 (see crates/core/src/i18n.rs).
   const bare = source => source.slice(source.indexOf('\x04') + 1);
-  const text = source => locale === 'zh-CN' ? bare(source) : (messages[source] ?? bare(source));
+  const text = source => messages[source] ?? bare(source);
   const format = (source, ...args) => text(source).replace(/\{(\d+)\}/g,
     (match, index) => index < args.length ? String(args[index]) : match);
   const set = (tag, catalog) => {
     const changed = locale !== tag;
-    locale = tag || 'zh-CN';
+    locale = tag || 'en';
     messages = catalog || {};
     document.documentElement.lang = locale;
     return changed;

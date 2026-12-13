@@ -164,7 +164,7 @@ fn not_done_for_snapshot_limit_text() -> String {
 /// export would write the stand-in.
 fn config_locked_text() -> &'static str {
     pecofence_core::i18n::text(
-        "请等 PecoFence 读到配置文件后再试：它正被其他程序占用，现在不能导入、导出或恢复备份。",
+        "请等 YuuDesk 读到配置文件后再试：它正被其他程序占用，现在不能导入、导出或恢复备份。",
     )
 }
 
@@ -384,7 +384,7 @@ impl App {
         );
         match pecofence_platform::filedialog::save_json(
             owner,
-            pecofence_core::i18n::text("导出 PecoFence 配置"),
+            pecofence_core::i18n::text("导出 YuuDesk 配置"),
             &name,
         ) {
             Ok(Some(path)) => {
@@ -512,8 +512,8 @@ impl App {
         self.adopt_config(outcome.into_config(), ConfigSource::Unlocked);
         if let Some(t) = &self.tray {
             match &told {
-                Some(text) => t.show_info("PecoFence", text, true),
-                None => t.show_info("PecoFence", ConfigSource::Unlocked.done(), false),
+                Some(text) => t.show_info("YuuDesk", text, true),
+                None => t.show_info("YuuDesk", ConfigSource::Unlocked.done(), false),
             }
         }
     }
@@ -522,7 +522,7 @@ impl App {
         let owner = self.settings.as_ref().map(|h| h.hwnd());
         match pecofence_platform::filedialog::open_json(
             owner,
-            pecofence_core::i18n::text("导入 PecoFence 配置"),
+            pecofence_core::i18n::text("导入 YuuDesk 配置"),
         ) {
             Ok(Some(path)) => self.restore_from_file(&path, ConfigSource::Import),
             Ok(None) => {}
@@ -647,7 +647,7 @@ impl App {
             self.ctx.theme.borrow().liquid_glass,
             self.queue.clone(),
             HostKind::Settings,
-            pecofence_core::i18n::text("PecoFence 设置"),
+            pecofence_core::i18n::text("YuuDesk 设置"),
             None,
             self.settings_kept.closed_at,
         );
@@ -671,7 +671,7 @@ impl App {
         tracing::error!(error = %e, "settings window failed");
         if let Some(t) = &self.tray {
             t.show_info(
-                "PecoFence",
+                "YuuDesk",
                 pecofence_core::i18n::text("无法打开设置窗口（WebView2 初始化失败），请检查 Microsoft Edge WebView2 运行时。"),
                 true,
             );
@@ -793,7 +793,7 @@ impl App {
         tracing::error!(error = %e, "WebView2 environment failed");
         if let Some(t) = &self.tray {
             t.show_info(
-                "PecoFence",
+                "YuuDesk",
                 pecofence_core::i18n::text(
                     "无法创建 WebView2 环境，请确认已安装 Microsoft Edge WebView2 运行时。",
                 ),
@@ -1187,6 +1187,39 @@ impl App {
             }
             Some("setFence") => self.on_set_fence(&v),
             Some("setFences") => self.on_set_fences(&v),
+            Some("organize") => {
+                // The Fences page's 「一键整理」: a deterministic run of the ticked steps. It
+                // always takes a `before-auto-organize` snapshot first (run_organize does).
+                let steps = v.get("steps").and_then(|s| s.as_array()).map(|list| {
+                    list.iter()
+                        .filter_map(|s| s.as_str().map(str::to_string))
+                        .collect::<Vec<_>>()
+                });
+                let opts = match steps.as_deref() {
+                    None => pecofence_core::auto_organize::OrganizeOptions::everything(),
+                    Some(list) => {
+                        let mut o = pecofence_core::auto_organize::OrganizeOptions::default();
+                        for s in list {
+                            match s.as_str() {
+                                "route_items" => o.route_items = true,
+                                "sort_contents" => o.sort_contents = true,
+                                "fit_dimensions" => o.fit_dimensions = true,
+                                "align_grid" => o.align_grid = true,
+                                "arrange_widgets" => o.arrange_widgets = true,
+                                "compact_secondary" => o.compact_secondary = true,
+                                _ => {}
+                            }
+                        }
+                        o
+                    }
+                };
+                let result = self.run_organize(opts);
+                let routed = result["routed"].as_u64().unwrap_or(0);
+                self.settings_toast(&pecofence_core::i18n::format(
+                    "已整理，移动了 {0} 个项目；可用 Ctrl+Z 撤销",
+                    &[routed.to_string()],
+                ));
+            }
             // Usage statistics: a page of the navigation was shown.
             Some("page") => {
                 let name = v.get("name").and_then(|n| n.as_str());
@@ -1906,6 +1939,7 @@ impl App {
         self.sync_usage();
         self.sync_peek_hotkey();
         self.sync_windows_desktop_hotkey();
+        self.sync_hub_hotkey();
         self.sync_dialog_jump();
         if icons_toggled {
             self.desktop_icons_setting_changed();
@@ -1963,7 +1997,7 @@ impl App {
         tracing::info!(language = language.tag(), "interface language changed");
         self.localize_auto_names();
         if let Some(host) = &self.settings {
-            host.set_title(pecofence_core::i18n::text("PecoFence 设置"));
+            host.set_title(pecofence_core::i18n::text("YuuDesk 设置"));
         }
         // Texts a window keeps as text: a script fence's status line, a smart fence's empty
         // state, the filter tag, the tip of the virtual desktop mark.

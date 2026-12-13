@@ -1,5 +1,47 @@
 # Changelog
 
+## Unreleased
+
+- **Three display languages: English (default), Tiếng Việt and 简体中文.** The app ships exactly
+  `en`, `vi` and `zh-CN`; the Chinese source strings are still the catalog keys, and `zh-CN`
+  shows them as-is. Windows UI language `0x04` → `zh-CN`, `0x2a` → `vi`, anything else → `en`.
+- **Batch fence edit.** In Settings › Fences and the Hub, check two or more fences (with
+  Select all / this screen / by type); edits to opacity, tint, icon size, spacing, view, sort,
+  title bar, lock and roll apply to every checked fence in one config write and one undo.
+  `pecofence-cli fence set --fences id1,id2 …` matches `--all`.
+- **Deterministic Auto-Organizer (no AI).** `Auto-Organize Everything` files items into the best
+  fence, sorts each fence, fits and aligns the fences on an even grid, gathers the widget fences
+  and (optionally) rolls up the secondary ones; `Auto-Sort Apps` only files items. A
+  `before-auto-organize` snapshot is always saved first. `pecofence-cli organize --all |
+  --sort-apps`.
+- **Deep App & File Classifier.** Maps an item to the best fence from four layers — the shortcut
+  target/arguments/working dir and launcher wrappers (`steam://`, Squirrel `Update.exe
+  --processStart`, …), PE version strings (`GetFileVersionInfoW`), the install / Start Menu tree,
+  and a multilingual synonym matcher with a confidence score and a fallback chain.
+
+## 1.0.1-beta
+
+- **Quick Control Hub (「PecoFence Shortcut」).** A small WebView2 panel with the everyday
+  switches — every fence's visibility, icon size, theme, roll-up, the sorting rules' master
+  switch — plus **screenshot**, **organize now**, and a switch per fence. Its own shortcut
+  (default **Ctrl+Alt+H**), a tray menu entry 「打开快捷面板」, and `pecofence --hub` /
+  `--shortcut`; `pecofence-cli hub open|toggle`. **Pin the shortcut to the desktop** puts a
+  `PecoFence Shortcut.lnk` beside your icons.
+- **Private box (「私人保险箱」).** Turn a fence into a password-protected vault: its title
+  menu gains 「设为私人保险箱…」 / 「更改密码…」 / 「锁上保险箱」. While locked it shows
+  「保险箱已锁定」 and an 「输入密码打开」 row instead of its items, takes no file drops, and
+  does not list or open anything until the password is entered. The password is stored as a
+  salted, iterated SHA-256 hash in `config.json` (never the plain text); `pecofence-cli vault
+  lock|unlock|set|remove` and `PECOFENCE_PASSWORD` drive it. Removing the box leaves the files
+  in place.
+- **Space preview without QuickLook or Seer.** Selecting an icon and pressing **Space** now
+  shows PecoFence's own preview window — pictures, text, and a file's facts — when neither
+  QuickLook nor Seer is installed; with either running, Space still goes to it. Notes, script
+  fences and smart fences preview their contents too.
+- The what's-new card for 1.0 names the three, in all 13 display languages; `pecofence-cli`
+  gained `hub` and `vault` commands; the Hub's strings and the preview's are in every catalog
+  (`check-locales.py`: 1163 messages × 13 languages).
+
 ## 0.5.6
 
 - Other programs' right-click menu entries and property pages no longer run inside PecoFence (reports of an extension that ended PecoFence or froze it: GitHub #167 by @dudantas, #178 by @Jjiaoziao, feedback #97, #269, #276, #298; the TortoiseSVN crash below). Windows loads the menu extensions and property pages of the installed programs into whatever program asks for a file's right-click menu or its 属性. That program was PecoFence, so an extension that crashed ended PecoFence (the watchdog started it again, with Windows' entries off), and one that hung stopped every fence for about 35 seconds until PecoFence ended itself. A new program beside `pecofence.exe` takes them now: `pecofence-shell.exe`, the shell helper (in Task Manager: "PecoFence helper").

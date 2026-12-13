@@ -2,6 +2,7 @@
 /target/
 /dist/
 /config/
+/run/
 /ui/node_modules/
 /ui/dist/
 **/node_modules/

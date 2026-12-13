@@ -1,6 +1,8 @@
 //! Platform-independent core: data model, layout normalization, rule engine, persistence.
 //! This crate must never depend on Windows APIs so it can be unit-tested anywhere.
 
+pub mod app_classifier;
+pub mod auto_organize;
 pub mod brand;
 pub mod config_store;
 pub mod date_group;
@@ -23,6 +25,7 @@ pub mod smart;
 pub mod type_filter;
 pub mod updates;
 pub mod usage;
+pub mod vault;
 pub mod vdesk;
 pub mod web_address;
 pub mod web_files;

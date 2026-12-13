@@ -20,16 +20,29 @@ use windows_webview::{Controller, Environment, EnvironmentOptions, WebView};
 
 pub const SETTINGS_CLASS: &str = "PecoFence.Settings";
 pub const SMART_EDITOR_CLASS: &str = "PecoFence.SmartEditor";
+pub const HUB_CLASS: &str = "PecoFence.Hub";
+pub const PREVIEW_CLASS: &str = "PecoFence.Preview";
 
-/// Which window the host is: the settings, or the smart fence editor. The editor's page
-/// messages come as `Command::EditorMessage`, the settings page's as `SettingsMessage`.
+/// Which window the host is: the settings, the smart fence editor, the PecoFence Shortcut (the
+/// Quick Control Hub) or the Space preview. The editor's page messages come as
+/// `Command::EditorMessage`, the settings page's as `SettingsMessage`, the Hub's as
+/// `HubMessage` and the preview's as `PreviewMessage`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HostKind {
     Settings,
     SmartEditor,
+    Hub,
+    Preview,
 }
 const SETTINGS_HTML: &str = include_str!("../../../ui/settings.html");
+const HUB_HTML: &str = include_str!("../../../ui/hub.html");
+const PREVIEW_HTML: &str = include_str!("../../../ui/preview.html");
 const I18N_JS: &str = include_str!("../../../ui/i18n.js");
+/// The Hub's and the preview's design tokens and icon sprite (`ui/design-tokens.css`,
+/// `ui/icons.svg`), inlined at `__DESIGN_TOKENS__` and `__ICONS_SVG__`: a page inside WebView2
+/// cannot load a file beside the executable, and the app must work offline.
+const DESIGN_TOKENS_CSS: &str = include_str!("../../../ui/design-tokens.css");
+const ICONS_SVG: &str = include_str!("../../../ui/icons.svg");
 
 fn profile_name(instance: Option<&str>) -> String {
     use std::hash::{Hash, Hasher};
@@ -445,8 +458,18 @@ impl SettingsHost {
         let name = match kind {
             HostKind::Settings => SETTINGS_CLASS,
             HostKind::SmartEditor => SMART_EDITOR_CLASS,
+            HostKind::Hub => HUB_CLASS,
+            HostKind::Preview => PREVIEW_CLASS,
         };
-        WindowClass::register(name, ClassOptions::default())
+        WindowClass::register(
+            name,
+            ClassOptions {
+                // The Hub and the preview are borderless: Windows' own shadow comes from the
+                // class, as it does for the fences' shadow ring.
+                drop_shadow: matches!(kind, HostKind::Hub | HostKind::Preview),
+                ..ClassOptions::default()
+            },
+        )
     }
 
     /// Creates the window, still hidden and without its page: `show_frame` puts it on screen
@@ -495,6 +518,8 @@ impl SettingsHost {
         let place_on = move |work: RECT, scale: f32| match kind {
             HostKind::Settings => placement(work, scale),
             HostKind::SmartEditor => editor_placement(work, scale),
+            HostKind::Hub => hub_placement(work, scale),
+            HostKind::Preview => preview_placement(work, scale),
         };
         let place = monitor.map(|m| {
             let p = place_on(m.work_area, scale);
@@ -875,16 +900,34 @@ impl SettingsHost {
             (960.0 * scale) as i32,
             (660.0 * scale) as i32,
         ));
+        // The Hub and the preview are the modern windows the task asks for: no frame, Windows
+        // 11's rounded corners, Windows' own drop shadow, and a border in the page's colour.
+        // The settings window and the editor keep their ordinary frame.
+        let (window_style, window_ex) = match kind {
+            HostKind::Settings | HostKind::SmartEditor => {
+                (style::OVERLAPPEDWINDOW | style::CLIPCHILDREN, 0)
+            }
+            HostKind::Hub | HostKind::Preview => (
+                style::POPUP | style::CLIPCHILDREN,
+                style::EX_TOOLWINDOW | style::EX_APPWINDOW,
+            ),
+        };
 
         let window = WindowBuilder::new(class)
             .title(title)
-            .style(style::OVERLAPPEDWINDOW | style::CLIPCHILDREN)
+            .style(window_style)
+            .ex_style(window_ex)
             .bounds(x, y, w, h)
             .create(handler)?;
         let hwnd = window.hwnd();
         tracing::debug!(?hwnd, "settings: host window created");
         let _ = dwm::set_immersive_dark_mode(hwnd, matches!(mode, ThemeMode::Dark));
         apply_caption(hwnd, mode, false);
+        if matches!(kind, HostKind::Hub | HostKind::Preview) {
+            let _ = dwm::set_corner_preference(hwnd, dwm::CornerPreference::Round);
+            let _ = dwm::set_nonclient_rendering(hwnd, true);
+            let _ = dwm::set_border_color_none(hwnd);
+        }
         let mica =
             mica_asked && dwm::set_system_backdrop(hwnd, dwm::SystemBackdrop::MainWindow).is_ok();
         apply_caption(hwnd, mode, mica);
@@ -1095,6 +1138,8 @@ impl SettingsHost {
                 queue.push(match kind {
                     HostKind::Settings => Command::SettingsMessage(json),
                     HostKind::SmartEditor => Command::EditorMessage(json),
+                    HostKind::Hub => Command::HubMessage(json),
+                    HostKind::Preview => Command::PreviewMessage(json),
                 });
             })?);
         }
@@ -1112,15 +1157,23 @@ impl SettingsHost {
             .to_string()
             .replace('<', "\\u003c");
         // The editor's page says what it is: the page shows only the editor, and a test finds
-        // it among the browser's pages by its title.
-        let editor = match kind {
+        // it among the browser's pages by its title. The Hub and the preview say theirs too.
+        let mode_script = match kind {
             HostKind::Settings => "",
             HostKind::SmartEditor => "window.PECOFENCE_MODE='smartEditor';",
+            HostKind::Hub => "window.PECOFENCE_MODE='hub';",
+            HostKind::Preview => "window.PECOFENCE_MODE='preview';",
+        };
+        // The page itself: the settings page serves the editor too, the Hub and the preview
+        // have one of their own.
+        let page = match kind {
+            HostKind::Settings | HostKind::SmartEditor => SETTINGS_HTML,
+            HostKind::Hub => HUB_HTML,
+            HostKind::Preview => PREVIEW_HTML,
         };
         // The icons this Windows' icon fonts lack give way to their stand-ins here, before
         // the browser lays the page out (`icon_stand_ins`), and the page is told so.
-        let (document, icons) =
-            icon_stand_ins(SETTINGS_HTML, pecofence_platform::fonts::icon_fonts_have);
+        let (document, icons) = icon_stand_ins(page, pecofence_platform::fonts::icon_fonts_have);
         tracing::debug!(
             checked = icons,
             "settings: icons the icon fonts lack replaced in the document"
@@ -1133,8 +1186,10 @@ impl SettingsHost {
         let document = document
             .replace(
                 "<!-- PECOFENCE_LOCALE -->",
-                &format!("<script>window.PECOFENCE_LOCALE={payload};{editor}{icons}</script>"),
+                &format!("<script>window.PECOFENCE_LOCALE={payload};{mode_script}{icons}</script>"),
             )
+            .replace("__DESIGN_TOKENS__", DESIGN_TOKENS_CSS)
+            .replace("__ICONS_SVG__", ICONS_SVG)
             .replace(
                 "<script src=\"i18n.js\"></script>",
                 &format!("<script>{I18N_JS}</script>"),
@@ -1142,10 +1197,11 @@ impl SettingsHost {
         let document = match kind {
             HostKind::Settings => document,
             HostKind::SmartEditor => document.replacen(
-                "<title>PecoFence 设置</title>",
+                "<title>YuuDesk 设置</title>",
                 "<title>PecoFence smart fence editor</title>",
                 1,
             ),
+            HostKind::Hub | HostKind::Preview => document,
         };
         // The colour mode too, so that the page's first style pass is already in it (the state
         // brings it again and follows a later switch).
@@ -1508,6 +1564,39 @@ impl Placement {
             (work.left + (area_w - w) / 2, work.top + (area_h - h) / 2)
         };
         Placement { x, y, w, h, ..self }
+    }
+}
+
+/// The PecoFence Shortcut: a 420 x 720 DIP panel on the right of the work area, 24 DIP in from
+/// its edges (a Control Center-like column), smaller on a work area that has no room for it.
+fn hub_placement(work: RECT, scale: f32) -> Placement {
+    let (area_w, area_h) = (work.right - work.left, work.bottom - work.top);
+    let margin = (24.0 * scale) as i32;
+    let w = ((420.0 * scale) as i32).min((area_w - 2 * margin).max((320.0 * scale) as i32));
+    let h = ((720.0 * scale) as i32).min((area_h - 2 * margin).max((420.0 * scale) as i32));
+    Placement {
+        x: work.right - margin - w,
+        y: work.top + (area_h - h) / 2,
+        w,
+        h,
+        min_w: ((360.0 * scale) as i32).min(w),
+        min_h: ((420.0 * scale) as i32).min(h),
+    }
+}
+
+/// The Space preview: 900 x 660 DIP in the middle of the work area, as the previewers of
+/// Explorer show theirs, and smaller on a smaller screen.
+fn preview_placement(work: RECT, scale: f32) -> Placement {
+    let (area_w, area_h) = (work.right - work.left, work.bottom - work.top);
+    let w = ((900.0 * scale) as i32).min(area_w);
+    let h = ((660.0 * scale) as i32).min(area_h);
+    Placement {
+        x: work.left + (area_w - w) / 2,
+        y: work.top + (area_h - h) / 2,
+        w,
+        h,
+        min_w: ((420.0 * scale) as i32).min(w),
+        min_h: ((320.0 * scale) as i32).min(h),
     }
 }
 

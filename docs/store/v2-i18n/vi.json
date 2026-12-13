@@ -1,0 +1,75 @@
+{
+  "label": "MỘT NGÔI NHÀ CHO MÀN HÌNH WINDOWS 11 CỦA BẠN",
+  "titles": [
+    "Dành chỗ cho điều quan trọng.",
+    "Tệp của bạn. Không ngắt mạch làm việc.",
+    "Một khung. Mọi dự án.",
+    "Tệp mới.\nĐúng chỗ.",
+    "Hai phong cách. Màn hình của bạn.",
+    "Gõ để tìm tệp.",
+    "Đúng thư mục khi Mở và Lưu."
+  ],
+  "sub": [
+    "Dự án, ý tưởng, tệp hằng ngày. Gọn gàng đẹp mắt.",
+    "Đưa tệp trên màn hình nền lên trên ứng dụng bạn đang làm việc.",
+    "Từ tệp dự án đến ý tưởng. Chỉ cần chuyển thẻ.",
+    "Đặt quy tắc theo loại tệp.\nĐể PecoFence lo việc sắp xếp.",
+    "Sáng hay tối. Để khung hòa hợp với hình nền của bạn.",
+    "Nhấn Ctrl + Alt + Space và gõ tên. Các tệp khớp trong khung hiện ra ngay.",
+    "Chuyển sang File Explorer rồi quay lại, hộp thoại nhảy tới thư mục đang mở ở đó."
+  ],
+  "captions": [
+    "Thư mục dự án, một PDF và các bản thiết kế gốc trong những khung Liquid Glass.",
+    "Xem nhanh đưa khung lên trên cửa sổ tài liệu mẫu. Ctrl + Alt + Space để mở, Esc để quay lại.",
+    "Một khung có thẻ hiện hai lần: một lần mở Projects, một lần mở Inspiration.",
+    "Quy tắc phần mở rộng đã sắp xếp tệp mới Form study.png và Launch checklist.md mà không đổi đường dẫn hay nội dung.",
+    "Cùng các tệp thiết kế trên hai màn hình nền, với Liquid Glass sáng và tối.",
+    "Gõ “study” trong Xem nhanh liệt kê sáu tệp của khung Inspiration. Ctrl+1 đến Ctrl+6 để mở chúng.",
+    "Quay lại từ File Explorer, hộp thoại Mở của Notepad hiện thư mục Campaign mà Explorer đang mở."
+  ],
+  "short": "PecoFence dọn gọn màn hình nền Windows của bạn: biểu tượng vào các tấm kính, tệp mới được tự động sắp xếp. Nhấn phím tắt và gõ để tìm tệp. Tên tiếng Trung cũng tìm được bằng bính âm. Khi bạn mở hay lưu tệp, hộp thoại có thể nhảy tới thư mục bạn đang mở trong File Explorer. Một trợ lý AI có thể cấu hình mọi thứ cho bạn. Miễn phí và mã nguồn mở, khoảng 2 đến 5 MB bộ nhớ khi rảnh, cho Windows 10 và 11.",
+  "uploadCaptions": [
+    "Dự án, ý tưởng và tệp hằng ngày, mỗi thứ trong khung Liquid Glass riêng.",
+    "Xem nhanh đưa khung lên trên tài liệu mẫu. Nhấn Ctrl + Alt + Space để mở và Esc để quay lại.",
+    "Projects và Inspiration dùng chung một khung. Inspiration đang mở; chọn thẻ để chuyển.",
+    "Quy tắc phần mở rộng tự sắp xếp tệp PNG và Markdown mới vào khung Images và Documents.",
+    "Liquid Glass trên hình nền tối, với thư mục dự án, tài liệu tham khảo thiết kế và tài liệu hằng ngày trong tầm tay.",
+    "Gõ khi Xem nhanh đang mở: “study” liệt kê sáu tệp từ khung của bạn, Enter hoặc Ctrl cùng số để mở.",
+    "Chuyển sang File Explorer rồi quay lại, hộp thoại Mở nhảy tới thư mục Campaign mà Explorer đang mở."
+  ],
+  "labels": {
+    "projects": "DỰ ÁN",
+    "inspiration": "Ý TƯỞNG",
+    "autosort": "TỰ SẮP XẾP",
+    "light": "SÁNG",
+    "dark": "TỐI"
+  },
+  "description": "Màn hình nền gọn gàng, và tệp bạn luôn tìm thấy.\n\nHãy dành cho mỗi dự án một chỗ. PecoFence sắp xếp các biểu tượng trên màn hình Windows 11 và 10 của bạn vào các khung: những tấm kính trong mờ nhìn một cái là thấy ngay.\n\nBỚT THỜI GIAN SẮP XẾP\nĐặt quy tắc theo loại tệp, tên, tuổi hoặc kích thước. Tệp mới trên màn hình nền tự động hiện trong đúng khung. Sắp xếp tự động không đổi vị trí tệp trên ổ đĩa.\n\nTÌM NGAY KHI ĐANG GÕ\nNhấn Ctrl + Alt + Space để mở Xem nhanh, các khung của bạn hiện lên trên ứng dụng hiện tại. Sau đó chỉ cần gõ: tệp và thư mục khớp hiện dưới ô tìm kiếm. Tên tiếng Trung cũng tìm được bằng bính âm hoặc chữ cái đầu. Enter mở mục đang chọn, Ctrl+1 đến Ctrl+9 mở chín mục đầu, và Esc đưa bạn trở lại làm việc. Everything là công cụ tìm tệp miễn phí. Bật tìm kiếm Everything trong Cài đặt để tìm cả toàn máy tính. Bạn cũng có thể chọn Nhấn Ctrl hai lần làm phím tắt: nhấn Ctrl hai lần nhanh sẽ mở Xem nhanh với ô tìm kiếm sẵn sàng.\n\nĐÚNG THƯ MỤC TRONG HỘP THOẠI MỞ VÀ LƯU\nTrong hộp thoại Mở hoặc Lưu thành bạn thường phải nhấn qua hết thư mục này đến thư mục khác. Khi bật Nhảy trong hộp thoại tệp, hãy chuyển sang File Explorer rồi quay lại, hộp thoại sẽ nhảy tới thư mục mà Explorer đang hiển thị. Ctrl+G cũng nhảy tới đó, và nhấn vào một khung thư mục sẽ đưa hộp thoại tới thư mục của khung đó. Nhảy trong hộp thoại tệp mặc định tắt. Lần đầu nó có thể giúp ích, PecoFence sẽ đề nghị bật, và Cài đặt chỉ cách hoạt động. Tìm kiếm Xem nhanh giúp mọi hộp thoại tệp ngay cả khi tắt công tắc: nhấn Enter trên một kết quả, hộp thoại Mở sẽ mở tệp đó, còn hộp thoại Lưu sẽ tới thư mục của nó và điền sẵn tên.\n\nĐỂ AI CÀI ĐẶT GIÚP BẠN\nPecoFence có sẵn pecofence-cli. Hãy nói cho một trợ lý lập trình như Claude Code, Codex hay Cursor biết bạn muốn gì bằng lời của mình: nó đọc thiết lập hiện tại và áp dụng thay đổi, từ khung mới và quy tắc sắp xếp đến kích thước biểu tượng, màu sắc và giao diện. Ảnh chụp và xuất cấu hình giữ một bản của thiết lập bạn ưng ý.\n\nCÔNG CỤ NHỎ KHI BẠN CẦN\nGhi chú kèm việc cần làm, đồng hồ, thời tiết, đếm ngược, trạng thái PC, lịch sử bộ nhớ tạm và hơn nữa đến từ cửa hàng plugin: cài chúng ở trang Công cụ trong Cài đặt. Chúng sống trong các khung mà bạn di chuyển và thu gọn như mọi khung khác. Một plugin chỉ làm được những gì nó liệt kê, và mỗi phiên bản đều được kiểm tra tự động và xem xét. Ghi chú mới và Công cụ mới cũng có trong menu khay và menu của từng khung. Script của riêng bạn cũng được: khung script hiển thị những gì nó in ra, và các hàng của nó có thể nhấn để mở liên kết hoặc đánh dấu việc cần làm. Tắt công tắc Công cụ sẽ ẩn mọi công cụ và dừng mọi script.\n\nMỘT KHÔNG GIAN CHO MỖI DỰ ÁN\nGộp các khung liên quan thành thẻ. Chuyển chỉ bằng một cú nhấn, hoặc kéo một thẻ ra thành khung riêng. Thêm khung thư mục hiển thị bất kỳ thư mục nào trên máy bạn, và duyệt các thư mục con ngay tại chỗ.\n\nDÀNH CHỖ CHO SỰ TẬP TRUNG\nNhấn đúp vào vùng trống trên màn hình nền để ẩn các khung, nhấn đúp lần nữa để hiện lại. Thu gọn khung về thanh tiêu đề và rê chuột để mở rộng.\n\nKÍNH HỢP VỚI MÀN HÌNH CỦA BẠN\nChọn Fluent hoặc Liquid Glass, sáng hay tối, rồi chỉnh màu và độ mờ từng khung. Lưu bố cục bằng ảnh chụp và bản sao lưu.\n\nNHẸ VỚI MÁY TÍNH CỦA BẠN\nPecoFence là ứng dụng gốc dùng khoảng 2 đến 5 MB bộ nhớ khi rảnh, như hiển thị trong Task Manager. Cửa sổ cài đặt chỉ tải khi bạn mở nó.\n\nMiễn phí và mã nguồn mở theo giấy phép Apache 2.0. Không cần tài khoản ứng dụng. Hỗ trợ sẵn mười hai ngôn ngữ hiển thị, dùng được ngoại tuyến. Thiết kế cho Windows 10 22H2 / Windows 11 x64.\n\nPecoFence dùng tệp thật: các thao tác tệp bạn khởi xướng, gồm di chuyển, đổi tên và xóa, đều tác động lên tệp trên ổ đĩa. Biểu tượng màn hình nền Windows thông thường trở lại khi ứng dụng thoát.",
+  "features": [
+    "Tự động sắp xếp màn hình nền với quy tắc theo loại tệp, tên, tuổi và kích thước",
+    "Khung thông minh hiển thị kết quả trực tiếp của một tìm kiếm đã lưu, chẳng hạn các mục tải về trong 7 ngày qua",
+    "Khung riêng cho mỗi màn hình ảo của Windows",
+    "Nhấn Ctrl + Alt + Space và gõ để tìm tệp trong các khung, hoặc toàn máy tính khi bật tìm kiếm Everything",
+    "Hộp thoại Mở và Lưu có thể nhảy tới thư mục đang mở trong File Explorer",
+    "Ctrl + Alt + Space đưa khung của bạn lên trên ứng dụng hiện tại",
+    "Có sẵn pecofence-cli, để các trợ lý AI như Claude Code, Codex và Cursor có thể thiết lập khung, quy tắc và giao diện",
+    "Khung có thẻ, và khung thư mục hiển thị bất kỳ thư mục nào trên máy bạn",
+    "Cửa hàng plugin với ghi chú và việc cần làm, đồng hồ, thời tiết và hơn nữa, mọi phiên bản đều được xem xét; khung script cho script của riêng bạn",
+    "Giao diện Fluent và Liquid Glass với màu và độ mờ riêng cho từng khung",
+    "Nhấn đúp để ẩn khung, hoặc thu gọn về thanh tiêu đề",
+    "Ảnh chụp bố cục, sao lưu hằng ngày và xuất cấu hình",
+    "Ứng dụng gốc dùng khoảng 2 đến 5 MB bộ nhớ khi rảnh",
+    "Miễn phí, mã nguồn mở và có mười hai ngôn ngữ hiển thị"
+  ],
+  "keywords": [
+    "sắp xếp màn hình nền",
+    "sắp xếp biểu tượng màn hình nền",
+    "sắp xếp biểu tượng desktop",
+    "phân vùng màn hình nền",
+    "màn hình nền gọn gàng",
+    "nhóm biểu tượng",
+    "thư mục màn hình nền"
+  ],
+  "trailerTitle": "PecoFence — sắp xếp màn hình của bạn, hoặc để AI làm giúp",
+  "releaseNotes": "Có gì mới trong bản cập nhật này:\n• Tiện ích mở rộng menu của chương trình khác bị treo hoặc gặp sự cố không còn đóng PecoFence hay làm đơ các khung.\n• Bản Microsoft Store và bản cài đặt giờ dùng chung một bố cục, và lần khởi động đầu tiên sẽ đề nghị dùng bố cục trước đó nếu tìm thấy.\n• Các khung vẫn phản hồi trong khi dựng menu của một biểu tượng, lúc khởi động và khi Cài đặt mở lần đầu.\n• Một biểu tượng bị kéo và dừng trên thẻ khác sẽ đưa thẻ đó lên.\n• Với Sắp xếp như màn hình nền, có thể đặt biểu tượng lên màn hình nền của mọi màn hình.\n• Khung neo ở đỉnh màn hình có thể mở trước các cửa sổ: Đưa lên trước khi rê chuột trong Tùy chọn khung….\n• Khoảng cách giữa các khung có thêm 1 px và 2 px. Tiếng Việt tham gia các ngôn ngữ hiển thị.\n• Tải plugin cục bộ… chạy một plugin web của riêng bạn từ thư mục của nó.\nSửa lỗi:\n• Màn hình nền giữ nguyên hình của nó, và các khung không còn nhấp nháy, khi tệp hình nền bị mất.\n• Con trỏ không còn bám vào mép đổi kích thước của khung khi ở trên cửa sổ của chương trình khác.\n• Các khung của máy tính xách tay giữ nguyên như bạn đã sắp xếp khi kết nối hoặc ngắt màn hình ngoài."
+}

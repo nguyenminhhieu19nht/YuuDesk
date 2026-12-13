@@ -810,10 +810,10 @@ mod tests {
             filters: vec![("JSON 文件 (*.json)".into(), "*.json".into())],
             extension: "json".into(),
             name: "pecofence-2026-12-07.json".into(),
-            title: "导出 PecoFence 配置".into(),
+            title: "导出 YuuDesk 配置".into(),
             at: Some((-1200, 40)),
         };
-        let json = r#"{"version":2,"save":true,"options":66,"filters":[["JSON 文件 (*.json)","*.json"]],"extension":"json","name":"pecofence-2026-12-07.json","title":"导出 PecoFence 配置","at":[-1200,40]}"#;
+        let json = r#"{"version":2,"save":true,"options":66,"filters":[["JSON 文件 (*.json)","*.json"]],"extension":"json","name":"pecofence-2026-12-07.json","title":"导出 YuuDesk 配置","at":[-1200,40]}"#;
         assert_eq!(to_line(&dialog), format!("{json}\n"));
         assert_eq!(single_request::<Dialog>(json), Ok(dialog.clone()));
         let older = json.replace(r#""version":2"#, r#""version":1"#);

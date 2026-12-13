@@ -1440,6 +1440,11 @@ impl AppState {
         self.config.fence_mut(layout, id)
     }
 
+    /// The item id in the catalog at `path`, if any (used by the auto-organizer).
+    pub fn item_id_at_path(&self, path: &str) -> Option<ItemId> {
+        self.catalog.get(&ItemKey::from_path(path)).copied()
+    }
+
     pub fn inbox_id(&self) -> Option<FenceId> {
         self.fences()
             .iter()

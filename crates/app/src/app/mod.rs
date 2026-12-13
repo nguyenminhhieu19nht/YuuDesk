@@ -71,6 +71,7 @@ mod found_layout;
 mod group;
 mod helper_drop;
 mod helper_files;
+mod hub;
 mod ipc;
 mod items;
 mod keyfocus;
@@ -86,9 +87,11 @@ mod menu_frames;
 mod menus;
 mod migrate;
 mod motion;
+mod organize;
 mod peek;
 mod plugins;
 mod portals;
+mod preview;
 mod push;
 mod rating;
 mod search;
@@ -107,6 +110,7 @@ mod updates;
 pub(crate) use items::wait_for_opens;
 pub(crate) use updates::{confirm_zip_update, finish_zip_update};
 mod usage;
+mod vault;
 mod vdesktops;
 mod view;
 mod visuals;
@@ -346,6 +350,8 @@ const HOTKEY_DESKTOP_PASTE: i32 = 5;
 /// No registered hotkey: 「双击 Ctrl」 that came while a start waited for its reads, handed to
 /// the control window again when the fence windows are made (`App::start_keeps`).
 const HOTKEY_DOUBLE_CTRL_KEPT: i32 = 0x7001;
+/// The PecoFence Shortcut: the Hub's own window (`hub.open`, `hub.toggle`).
+pub(crate) const HOTKEY_HUB: i32 = 6;
 /// The undo step of a paste through the shell (`finish_shell_paste`): Ctrl+Z stops there.
 const SHELL_PASTE_STEP: &str = "pasted through the shell";
 
@@ -521,6 +527,8 @@ pub struct Args {
     pub exit_after_ms: Option<u32>,
     pub dump_stats: bool,
     pub open_settings: bool,
+    /// `--hub` / `--shortcut`: open the PecoFence Shortcut (the Quick Control Hub) at start.
+    pub open_hub: bool,
     /// `--portal <folder>`: create (or reveal) a folder-portal fence for this folder at start.
     pub portal: Option<String>,
     /// `--test-script <file>`: drive the app from a script (see `testscript.rs`).
@@ -743,6 +751,14 @@ pub struct App {
     /// The fence windows whose web plugin page starts once the environment is there.
     web_env_wanted: Vec<FenceId>,
     settings_class: WindowClass,
+    /// PecoFence Shortcut: the Hub's window class and the window while it is open.
+    hub_class: WindowClass,
+    hub: Option<hub::Hub>,
+    /// The Space preview's window class and the window while it is open (one at a time).
+    preview_class: WindowClass,
+    preview: Option<preview::Preview>,
+    /// The Hub's shortcut as registered (None = Hub off, no shortcut chosen, or taken).
+    hub_hotkey: Option<pecofence_core::hotkey::Hotkey>,
     /// 智能栅栏编辑器: its window class and the editor while it is open (one at a time).
     editor_class: WindowClass,
     smart_editor: Option<smart_editor::SmartEditor>,
@@ -1032,7 +1048,7 @@ pub type AppCell = Rc<RefCell<Option<App>>>;
 /// (`ReadError::not_encrypted`): the Store edition's data then lives on another drive.
 fn not_encrypted_hint() -> &'static str {
     pecofence_core::i18n::text(
-        "商店版装在 C 盘以外时会这样：请在 Windows 设置 › 应用 › 已安装的应用 中把 PecoFence 移到 C 盘，或改用便携版。",
+        "商店版装在 C 盘以外时会这样：请在 Windows 设置 › 应用 › 已安装的应用 中把 YuuDesk 移到 C 盘，或改用便携版。",
     )
 }
 
@@ -1255,6 +1271,8 @@ fn not_recorded(cmd: &Command) -> bool {
             // Recorded where they are handled: `settings.page`, `settings.set`,
             // `settings.fence`, `exit`, `notice` (with its card).
             | Command::SettingsMessage(_)
+            | Command::HubMessage(_)
+            | Command::PreviewMessage(_)
             | Command::Quit(_)
             | Command::Notice(..)
     )
@@ -1828,6 +1846,17 @@ impl App {
                             {
                                 pecofence_core::usage::event_with("hotkey", "windows_desktop");
                                 app.set_windows_desktop(!app.windows_desktop, "hotkey");
+                            } else {
+                                menu_frames::hotkey_in_menu(wparam, lparam);
+                            }
+                            Some(0)
+                        }
+                        msg::WM_HOTKEY if wparam as i32 == HOTKEY_HUB => {
+                            if let Ok(mut guard) = cell.try_borrow_mut()
+                                && let Some(app) = guard.as_mut()
+                            {
+                                pecofence_core::usage::event_with("hotkey", "hub");
+                                app.open_hub(true);
                             } else {
                                 menu_frames::hotkey_in_menu(wparam, lparam);
                             }
@@ -2603,7 +2632,7 @@ impl App {
             )
         };
         let control = WindowBuilder::new(&control_class)
-            .title("PecoFence")
+            .title("YuuDesk")
             .style(style::POPUP)
             .ex_style(style::EX_TOOLWINDOW | style::EX_NOACTIVATE)
             .bounds(0, 0, 0, 0)
@@ -2682,6 +2711,7 @@ impl App {
                 ClassOptions {
                     double_clicks: true,
                     background: None,
+                    drop_shadow: false,
                 },
             )?,
             chrome: Rc::new(FenceChrome::new()?),
@@ -2777,7 +2807,7 @@ impl App {
             &tray_icon_image(tray_px, theme.accent_rgb8(), theme_mode == ThemeMode::Dark),
         )
         .map(|icon| {
-            TrayIcon::new(control.hwnd(), TRAY_ID, WM_APP_TRAY, icon, "PecoFence")
+            TrayIcon::new(control.hwnd(), TRAY_ID, WM_APP_TRAY, icon, "YuuDesk")
                 .with_loan_timer(TIMER_TRAY_LOAN)
         })
         .map_err(|e| tracing::warn!(error = %e, "tray icon image failed"))
@@ -2802,6 +2832,8 @@ impl App {
 
         let settings_class = SettingsHost::register_class(HostKind::Settings)?;
         let editor_class = SettingsHost::register_class(HostKind::SmartEditor)?;
+        let hub_class = SettingsHost::register_class(HostKind::Hub)?;
+        let preview_class = SettingsHost::register_class(HostKind::Preview)?;
         let peek_class = PeekOverlay::register_class()?;
 
         // CLI named pipe: requests land in `ipc_pending`, the control window is poked.
@@ -2911,6 +2943,11 @@ impl App {
             settings_class,
             editor_class,
             smart_editor: None,
+            hub_class,
+            hub: None,
+            preview_class,
+            preview: None,
+            hub_hotkey: None,
             theme_mode,
             accent,
             custom_theme,
@@ -3075,6 +3112,7 @@ impl App {
         }
         app.sync_peek_hotkey();
         app.sync_windows_desktop_hotkey();
+        app.sync_hub_hotkey();
         app.sync_dialog_jump();
         app.sync_theme_watcher();
         // The titles and names the first fences show are laid out on a thread from here on,
@@ -3119,7 +3157,7 @@ impl App {
             tracing::info!("notice: no configuration folder");
             if let Some(t) = &app.tray {
                 t.show_info(
-                    "PecoFence",
+                    "YuuDesk",
                     pecofence_core::i18n::text(
                         "现在的更改不会保存：Windows 没有给出 AppData 文件夹。请注销后重新登录。",
                     ),
@@ -3134,7 +3172,7 @@ impl App {
             );
             if let Some(t) = &app.tray {
                 t.show_info(
-                    "PecoFence",
+                    "YuuDesk",
                     pecofence_core::i18n::text(
                         "现在的更改不会保存：配置文件正被其他程序占用（可能是杀毒或同步软件）。读到它后，你的栅栏会自动恢复。",
                     ),
@@ -3144,9 +3182,9 @@ impl App {
         } else if not_encrypted && let Some(t) = &app.tray {
             // Short enough for the four lines a notice shows.
             t.show_info(
-                "PecoFence",
+                "YuuDesk",
                 pecofence_core::i18n::text(
-                    "请把 PecoFence 移到 C 盘（Windows 设置 › 应用 › 已安装的应用），或改用便携版：保存的设置读不出来（Windows 错误 409）。",
+                    "请把 YuuDesk 移到 C 盘（Windows 设置 › 应用 › 已安装的应用），或改用便携版：保存的设置读不出来（Windows 错误 409）。",
                 ),
                 true,
             );
@@ -3166,7 +3204,7 @@ impl App {
             });
             let text = match &app.state.recovered_from {
                 _ if newer => pecofence_core::i18n::format(
-                    "无法读取配置文件（可能是较新版本的 PecoFence 写入的），原文件已改名为 {0}。",
+                    "无法读取配置文件（可能是较新版本的 YuuDesk 写入的），原文件已改名为 {0}。",
                     &[name(moved)],
                 ),
                 Some(from) => pecofence_core::i18n::format(
@@ -3183,7 +3221,7 @@ impl App {
                 from_backup = app.state.recovered_from.is_some(),
                 "notice: config.json unreadable"
             );
-            t.show_info("PecoFence", &text, true);
+            t.show_info("YuuDesk", &text, true);
         }
         app.remove_left_script_data();
         // Desktop folder moved since last run? Re-point the item records before syncing, or
@@ -3194,7 +3232,7 @@ impl App {
                 tracing::info!(count = n, to = %desk.display(), "desktop folder moved; records migrated");
                 if let Some(t) = &app.tray {
                     t.show_info(
-                        "PecoFence",
+                        "YuuDesk",
                         &pecofence_core::i18n::format(
                             "检测到桌面文件夹已移动，已迁移 {0} 个项目的记录。",
                             &[n.to_string()],
@@ -3632,9 +3670,9 @@ impl App {
                 );
                 if let Some(t) = &app.tray {
                     t.show_info(
-                        "PecoFence",
+                        "YuuDesk",
                         pecofence_core::i18n::text(
-                            "上次 PecoFence 没有正常退出，桌面图标没能恢复显示。现在已重新接管。",
+                            "上次 YuuDesk 没有正常退出，桌面图标没能恢复显示。现在已重新接管。",
                         ),
                         true,
                     );
@@ -3727,6 +3765,9 @@ impl App {
         app.offer_icons_twice("start");
         if args.open_settings {
             app.queue.push(Command::OpenSettings);
+        }
+        if args.open_hub {
+            app.queue.push(Command::OpenHub { toggle: false });
         }
         if let Some(path) = args.test_script.as_deref() {
             app.test = testscript::TestScript::load(path);
@@ -3915,7 +3956,7 @@ impl App {
         self.save_failure_shown = true;
         let path = self.state.config_path_on_disk();
         t.show_info(
-            "PecoFence",
+            "YuuDesk",
             &pecofence_core::i18n::format(
                 "请检查能否写入 {0}：配置无法保存，退出后更改会丢失。",
                 &[path.parent().unwrap_or(&path).display().to_string()],
@@ -4002,7 +4043,7 @@ impl App {
                 );
                 if let Some(t) = &self.tray {
                     t.show_info(
-                        "PecoFence",
+                        "YuuDesk",
                         pecofence_core::i18n::text("无法隐藏桌面图标，请稍后再试。"),
                         true,
                     );
@@ -4828,7 +4869,18 @@ impl App {
                 cell,
                 steps,
             } => self.plugin_wheel(fence, row, cell, steps),
-            Command::EmptyActionClicked { fence } => self.smart_everything_clicked(fence),
+            Command::EmptyActionClicked { fence } => {
+                // A locked private box shows 「输入密码打开」 instead of a smart fence's offer.
+                if self
+                    .state
+                    .fence(fence)
+                    .is_some_and(|f| f.private_box.as_ref().is_some_and(|b| b.locked))
+                {
+                    self.vault_prompt(fence, crate::app::vault::VaultAsk::Unlock, "empty action");
+                } else {
+                    self.smart_everything_clicked(fence);
+                }
+            }
             Command::EndNoteEdit => crate::note_edit::end_active(true),
             Command::NoteEdited { fence, text } => {
                 let before = self.state.note_text(fence).map(str::to_string);
@@ -5039,7 +5091,7 @@ impl App {
                             &[moved.to_string()],
                         )
                     };
-                    t.show_info("PecoFence", &text, false);
+                    t.show_info("YuuDesk", &text, false);
                 }
             }
             Command::OpenSettings => self.open_settings(),
@@ -5094,6 +5146,13 @@ impl App {
                     self.resume_hotkeys();
                 }
                 self.smart_editor_gone(hwnd);
+                if self.hub.as_ref().is_some_and(|h| h.hwnd() == hwnd) {
+                    self.hub = None;
+                }
+                if self.preview.as_ref().is_some_and(|p| p.host.hwnd() == hwnd) {
+                    self.preview = None;
+                }
+                self.vault_prompt_gone(hwnd);
             }
             Command::FadeOutDone(hwnd) => {
                 // Dropping the window destroys it (RevokeDragDrop + DestroyWindow).
@@ -5112,6 +5171,23 @@ impl App {
             Command::CardKeys { from } => self.card_takes_keys(from),
             Command::CardKeysBack => self.card_gives_keys_back(),
             Command::Undo => self.undo_last("Ctrl+Z"),
+            Command::OpenHub { toggle } => self.open_hub(toggle),
+            Command::RulesKeepUpdated(on) => {
+                let mut rules = self.state.config.rules.clone();
+                if rules.keep_updated != on {
+                    rules.keep_updated = on;
+                    self.set_rules(rules);
+                    self.push_hub_state();
+                }
+            }
+            Command::HubMessage(json) => self.on_hub_message(&json),
+            Command::VaultAnswered {
+                fence,
+                password,
+                unlock,
+            } => self.vault_answered(fence, password.as_deref(), unlock),
+            Command::PreviewMessage(json) => self.on_preview_message(&json),
+            Command::SpacePreview { fence } => self.space_preview(fence),
         }
     }
 

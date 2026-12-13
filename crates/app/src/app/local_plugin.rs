@@ -83,7 +83,7 @@ fn web_manifest(bytes: &[u8]) -> Result<list::Manifest> {
         || !list::valid_plain_name(&m.id)
     {
         return Err(pecofence_core::i18n::text(
-            "只能加载网页插件，并且它需要的 PecoFence 不能比现在这个版本新。",
+            "只能加载网页插件，并且它需要的 YuuDesk 不能比现在这个版本新。",
         )
         .into());
     }

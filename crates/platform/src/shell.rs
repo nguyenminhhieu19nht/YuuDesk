@@ -2927,6 +2927,39 @@ pub fn create_shortcut(target: &Path, dir: &Path) -> Result<PathBuf> {
     Ok(path)
 }
 
+/// Writes `<dir>\<name>.lnk` pointing at `target` with `arguments` (and `target`'s folder as
+/// the working directory), replacing a `.lnk` of that name. The Hub's 「把快捷方式固定到桌面」
+/// makes its shortcut this way; a shortcut Explorer writes keeps its own naming.
+pub fn create_named_shortcut(
+    dir: &Path,
+    name: &str,
+    target: &Path,
+    arguments: &str,
+) -> Result<PathBuf> {
+    if !target.is_absolute() {
+        return Err(windows_core::Error::from_hresult(E_INVALIDARG));
+    }
+    let path = dir.join(format!("{name}.lnk"));
+    let target_w = path_wide(target);
+    let dir_w = target.parent().map(path_wide);
+    let args_w = crate::wide::to_wide(arguments);
+    let path_w = path_wide(&path);
+    // SAFETY: standard IShellLink usage; all strings outlive the calls.
+    unsafe {
+        let link: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
+        link.SetPath(PCWSTR(target_w.as_ptr())).ok()?;
+        if !arguments.is_empty() {
+            link.SetArguments(PCWSTR(args_w.as_ptr())).ok()?;
+        }
+        if let Some(d) = &dir_w {
+            let _ = link.SetWorkingDirectory(PCWSTR(d.as_ptr()));
+        }
+        let persist: IPersistFile = link.cast()?;
+        persist.Save(PCWSTR(path_w.as_ptr()), true).ok()?;
+    }
+    Ok(path)
+}
+
 /// `dir\<base><ext>`, or `dir\<base> (n)<ext>` for the first free n ≥ 2 (Explorer's collision
 /// naming).
 pub fn unique_path(dir: &Path, base: &str, ext: &str) -> PathBuf {

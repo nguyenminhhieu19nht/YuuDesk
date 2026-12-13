@@ -205,7 +205,7 @@ impl App {
             (
                 "temporary folder",
                 Edition::Temp,
-                Some(std::env::temp_dir().join("PecoFence")),
+                Some(std::env::temp_dir().join("YuuDesk")),
             ),
         ];
         let found: Vec<Candidate> = places
@@ -283,7 +283,7 @@ impl App {
                 tracing::warn!(%error, "found layout: its config.json is not usable any more; nothing changed");
                 if let Some(tray) = &self.tray {
                     let text = pecofence_core::i18n::format("无法使用此文件：{0}", &[error]);
-                    tray.show_info("PecoFence", &text, true);
+                    tray.show_info("YuuDesk", &text, true);
                 }
                 // The user starts anew after all: the tips come.
                 self.displaced_tip = tip;

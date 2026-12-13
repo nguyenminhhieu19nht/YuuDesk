@@ -140,13 +140,13 @@ fn rc_source(ico: &Path) -> String {
     let description = env::var("CARGO_PKG_DESCRIPTION").unwrap_or_default();
     // Windows shows the file description as the program's name: the source line of its
     // notifications, Task Manager's process list, Settings > Apps > Startup. The app is
-    // "PecoFence" there; the watchdog keeps its sentence, which tells the two processes apart.
-    // The shell helper is "PecoFence helper": it shows Windows' file dialogs for PecoFence,
+    // "YuuDesk" there; the watchdog keeps its sentence, which tells the two processes apart.
+    // The shell helper is "YuuDesk helper": it shows Windows' file dialogs for YuuDesk,
     // and the taskbar button of a dialog without a window behind it names its program by
     // this (the crate's sentence was cut off there); Task Manager tells it from the app.
     let description = match name.as_str() {
-        "pecofence" => "PecoFence".to_string(),
-        "pecofence-shell" => "PecoFence helper".to_string(),
+        "pecofence" => "YuuDesk".to_string(),
+        "pecofence-shell" => "YuuDesk helper".to_string(),
         _ if description.is_empty() => name.clone(),
         _ => description,
     };
@@ -172,7 +172,7 @@ BEGIN
       VALUE "InternalName", "{name}"
       VALUE "LegalCopyright", "Copyright (c) Dayuan Jiang. Licensed under the Apache License 2.0."
       VALUE "OriginalFilename", "{name}.exe"
-      VALUE "ProductName", "PecoFence"
+      VALUE "ProductName", "YuuDesk"
       VALUE "ProductVersion", "{version}"
     END
   END

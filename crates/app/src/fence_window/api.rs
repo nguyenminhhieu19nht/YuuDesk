@@ -3588,6 +3588,17 @@ impl FenceWindow {
             .unwrap_or_default()
     }
 
+    /// The file Space previews in Seer or QuickLook: the focused item while it is selected,
+    /// else the first selected one (as Explorer's). None on a rolled-up fence, one without a
+    /// selection, or while a name box is open here.
+    pub fn preview_path(&self) -> Option<std::path::PathBuf> {
+        self.view
+            .borrow()
+            .as_ref()
+            .and_then(|v| v.preview_path())
+            .map(std::path::Path::to_path_buf)
+    }
+
     /// Selects exactly the icons of `items` that are shown (what a paste just put here, as
     /// Explorer selects what it pasted): the first of them becomes the keyboard cursor and is
     /// scrolled into view. Returns the ones selected; none (and the selection as it was) when

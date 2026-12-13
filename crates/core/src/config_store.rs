@@ -1565,7 +1565,7 @@ mod tests {
         let old = ConfigStore::new(parent.join(crate::brand::LEGACY_DATA_DIR));
         let mut config = sample();
         config.layouts[0].fences[0].title = "My OpenFence files {1}".into();
-        config.settings.language = crate::i18n::Language::Japanese;
+        config.settings.language = crate::i18n::Language::Vietnamese;
         old.save(&config).unwrap();
         let original = fs::read(old.primary_path()).unwrap();
         let preferred = parent.join(crate::brand::NAME);

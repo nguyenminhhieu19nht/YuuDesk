@@ -96,7 +96,7 @@ fn url_shortcut_names_prefer_the_browser_title() {
     );
     assert_eq!(
         url_shortcut_base_name(Some("   "), "https://"),
-        "新建 Internet 快捷方式"
+        pecofence_core::i18n::text("新建 Internet 快捷方式")
     );
 }
 

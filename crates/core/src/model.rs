@@ -335,6 +335,71 @@ pub struct Settings {
     /// of a still capture.
     #[serde(default)]
     pub live_wallpaper: LiveWallpaperSettings,
+    /// PecoFence Shortcut: the Quick Control Hub's window, its global shortcut and the Windows
+    /// shortcut file it can put on the desktop.
+    #[serde(default)]
+    pub hub: HubSettings,
+    /// 速览 (Quick Look): Space on a selected item opens PecoFence's own preview window, also
+    /// when Seer and QuickLook are not installed. They keep their own previews.
+    #[serde(default)]
+    pub space_preview: bool,
+    /// ????: a layout snapshot is saved by itself before a bulk change (a display change, a
+    /// restored layout, an import, an apply of the rules over many items).
+    #[serde(default = "default_true")]
+    pub auto_save_layout: bool,
+    /// ????: the ic?n tint of ????. Kept apart from `icons.chameleon` so the Hub's switch
+    /// turns back to exactly what it changed.
+    #[serde(default)]
+    pub icon_tint: bool,
+    /// H?p th? ??n: desktop items that no rule files go to a fence named Inbox instead of the
+    /// inbox fence (???). Off: they stay where every version put them.
+    #[serde(default)]
+    pub inbox_fence: bool,
+}
+
+/// PecoFence Shortcut (the Quick Control Hub). `defaultHubHotkey` is offered until the user
+/// picks one; an empty `hotkey` means none is registered.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[serde(rename_all = "camelCase", default)]
+pub struct HubSettings {
+    /// The window with every switch of the four tiers. On by default: the Hub is the one place
+    /// that shows what PecoFence does without opening the settings page.
+    pub enabled: bool,
+    /// `Ctrl+Alt+H` unless changed or cleared; written like `peek.customHotkey`.
+    pub hotkey: Option<String>,
+    /// A Windows shortcut file (`PecoFence Shortcut.lnk`, pointing at `--hub`) that the Hub's own
+    /// button puts on the desktop.
+    #[serde(default)]
+    pub desktop_shortcut: bool,
+    /// With it, the shortcut also carries `--portable` (this copy keeps its configuration
+    /// beside the program).
+    #[serde(default)]
+    pub shortcut_portable: bool,
+}
+
+impl Default for HubSettings {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            hotkey: Some(DEFAULT_HUB_HOTKEY.into()),
+            desktop_shortcut: false,
+            shortcut_portable: false,
+        }
+    }
+}
+
+/// The Hub's shortcut until the user records another one.
+pub const DEFAULT_HUB_HOTKEY: &str = "Ctrl+Alt+H";
+
+impl HubSettings {
+    /// The shortcut to register, when the Hub is on and one was chosen and reads as one.
+    pub fn chosen_hotkey(&self) -> Option<crate::hotkey::Hotkey> {
+        self.hotkey
+            .as_deref()
+            .filter(|t| !t.trim().is_empty())
+            .and_then(|t| crate::hotkey::Hotkey::parse(t).and_then(|h| h.check()).ok())
+    }
 }
 
 /// 动态壁纸实时渲染: off by default, 30 fps when on. It acts where Windows.Graphics.Capture reads the
@@ -614,6 +679,11 @@ impl Default for Settings {
             desktop_path: None,
             tools: ToolSettings::default(),
             live_wallpaper: LiveWallpaperSettings::default(),
+            hub: HubSettings::default(),
+            space_preview: true,
+            auto_save_layout: true,
+            icon_tint: false,
+            inbox_fence: false,
         }
     }
 }
@@ -1471,6 +1541,11 @@ pub struct Fence {
     /// holds none itself. Versions without it read such a fence as an empty one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub smart: Option<crate::smart::SmartSpec>,
+    /// 私人保险箱: the password hash and the lock state of a sensitive fence (`vault.rs`). A
+    /// fence without it is an ordinary fence. Kept in the layout, so snapshots and exports
+    /// carry it like every other fence property.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub private_box: Option<crate::vault::PrivateBox>,
     /// The Windows virtual desktops it shows on (在哪个虚拟桌面显示), as Explorer names them in
     /// the registry (`{GUID}`); empty = every desktop. A window with tabs follows its host's.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -1513,6 +1588,7 @@ impl Fence {
             desktop_cells: BTreeMap::new(),
             tool: None,
             smart: None,
+            private_box: None,
             virtual_desktops: Vec::new(),
             folder_views: Vec::new(),
             items: Vec::new(),

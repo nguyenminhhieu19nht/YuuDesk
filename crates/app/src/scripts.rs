@@ -571,7 +571,7 @@ fn status_screens(
         .map_err(|e| Outcome::NotStarted(e.to_string()))?;
     tracing::info!(
         chinese,
-        "script fence: the unchanged 电脑状态 example is shown by PecoFence itself, without PowerShell"
+        "script fence: the unchanged 电脑状态 example is shown by YuuDesk itself, without PowerShell"
     );
     Ok(Stream {
         job: None,
