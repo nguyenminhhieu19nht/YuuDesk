@@ -76,9 +76,9 @@ pub fn pe_version_strings(
         if !GetFileVersionInfoW(PCWSTR(w.as_ptr()), 0, size, data.as_mut_ptr().cast()).as_bool() {
             return (None, None, None, None);
         }
+        let translations = query_translation(&data).unwrap_or_default();
         let read = |key: &str| -> Option<String> {
-            // The root block names the code page: `\VarFileInfo\Translation` → lang, codepage.
-            for (lang, codepage) in query_translation(&data).unwrap_or_default() {
+            for (lang, codepage) in &translations {
                 let key_w = to_wide(&format!(
                     "\\StringFileInfo\\{lang:04x}{codepage:04x}\\{key}"
                 ));
@@ -119,8 +119,8 @@ fn query_value(data: &[u8], key: &[u16]) -> Option<String> {
     if len == 0 {
         return None;
     }
-    // SAFETY: the value is `len` bytes of UTF-16 text, NUL-terminated.
-    let slice = unsafe { core::slice::from_raw_parts(ptr as *const u16, len as usize / 2) };
+    // SAFETY: StringFileInfo returns a count of UTF-16 units (unlike binary Translation).
+    let slice = unsafe { core::slice::from_raw_parts(ptr as *const u16, len as usize) };
     let end = slice.iter().position(|&c| c == 0).unwrap_or(slice.len());
     Some(String::from_utf16_lossy(&slice[..end]))
 }
@@ -133,7 +133,7 @@ fn query_block(data: &[u8], key: &[u16]) -> Option<(*mut core::ffi::c_void, u32)
         VerQueryValueW(
             data.as_ptr().cast(),
             PCWSTR(key.as_ptr()),
-            &mut ptr as *mut _ as *mut *mut core::ffi::c_void,
+            &mut ptr,
             &mut len,
         )
     };
@@ -144,4 +144,19 @@ fn query_block(data: &[u8], key: &[u16]) -> Option<(*mut core::ffi::c_void, u32)
 /// as a path hint for the classifier's install-tree layer.
 pub fn install_dir_of(exe: &Path) -> PathBuf {
     exe.parent().map(Path::to_path_buf).unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn version_strings_are_not_cut_in_half() {
+        let path =
+            std::path::PathBuf::from(std::env::var_os("WINDIR").unwrap()).join("explorer.exe");
+        let (_, _, _, original) = super::pe_version_strings(&path);
+        let original = original.unwrap().to_ascii_lowercase();
+        assert!(matches!(
+            original.as_str(),
+            "explorer.exe" | "explorer.exe.mui"
+        ));
+    }
 }

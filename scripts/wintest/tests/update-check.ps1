@@ -8,7 +8,7 @@
 # switch turned off while the card waits, the installer card's two buttons and the ZIP card's one,
 # the tray item, the switch off (no request), offline (nothing shown, one retry), a resume (a
 # check when none succeeded, none after a recent one), the card's line from the Store notes of
-# the UI language (en-US and zh-CN served; German falls back to the general line), and the card
+# the UI language (en and zh-CN served; Vietnamese falls back to the general line), and the card
 # going below the taskbar's hidden icons (the tray icon is put there) so the icon can be reached.
 # English UI (the card is read by OCR). Debug build.
 Add-Type @"
@@ -20,12 +20,12 @@ public static class Zo { [DllImport("user32.dll")] public static extern IntPtr G
 function IsAbove($upper, $lower) { $h = $lower; for ($i = 0; $i -lt 5000; $i++) { $h = [Zo]::GetWindow($h, 3); if ($h -eq [IntPtr]::Zero) { return $false }; if ($h -eq $upper) { return $true } }; return $false }
 function NoticeWin() { $n = [G]::FindWindowW('PecoFence.Notice', [NullString]::Value); if ($n -ne [IntPtr]::Zero -and [G]::IsWindowVisible($n)) { return $n }; return [IntPtr]::Zero }
 function Lines($re) { return @(PfLogAll | Where-Object { $_ -match $re -and $_ -notmatch 'omitted' } | Sort-Object -Unique) }
-function FeedHits() { return @(Get-Content "$PfRun\feed.log" -ErrorAction SilentlyContinue | Where-Object { $_ -match 'releases/latest' }).Count }
+function FeedHits() { return @(Get-Content "$PfRun\feed.log" -ErrorAction SilentlyContinue | Where-Object { $_ -match 'YuuDesk/releases HTTP' }).Count }
 function NoticesFile() { $st = PfJson status; return (Join-Path (Split-Path $st.configPath) 'notices.json') }
 # PecoFence again with a clean notice record (or not) and the given feed; waits for the first check.
 function Restart([string]$url = '', [switch]$Installer, [switch]$KeepNotices, [string]$Lang = 'en') {
   # The kit runs the lines before the first case apart: the feed's address is spelled out here.
-  if (-not $url) { $url = 'http://127.0.0.1:8721/repos/DayuanJiang/PecoFence/releases/latest' }
+  if (-not $url) { $url = 'http://127.0.0.1:8721/repos/nguyenminhhieu19nht/YuuDesk/releases' }
   PfQuit
   Remove-Item "$PfApp\unins000.exe" -ErrorAction SilentlyContinue
   if ($Installer) { Set-Content "$PfApp\unins000.exe" 'test' }
@@ -74,7 +74,7 @@ if ($ov -ne [IntPtr]::Zero -and [G]::IsWindowVisible($ov)) {
 }
 # The feed offers the build's version plus one patch.
 # The CLI says its version without the app (kit builds have no version resource).
-$v = [version]((& "$PfBin\pecofence-cli.exe" describe 2>$null | Out-String) | ConvertFrom-Json).cli
+$v = [version](((& "$PfBin\pecofence-cli.exe" describe 2>$null | Out-String) | ConvertFrom-Json).cli -replace '[-+].*$','')
 $script:Next = "$($v.Major).$($v.Minor).$($v.Build + 1)"
 $script:NextRe = [regex]::Escape($script:Next)
 Log "build $v, the feed offers $script:Next"
@@ -98,7 +98,7 @@ $t = CardText 'card-zip'
 Shot 'u01-card-zip'
 Check 'the first automatic check runs a moment after start (test delay) and asks the feed' ($check -and (FeedHits) -ge 1) "$check feed=$(FeedHits)"
 Check 'the ZIP card says the new version is out with one button, Download' ($card -and $t -match $script:NextRe -and $t -match 'Download' -and $t -notmatch "What.s new") "ocr: $t"
-Check 'its line is the first point of the en-US Store notes' ($t -match 'Typing Chinese in the Peek search' -and (Since 'update card: its line line_from="Store notes"').Count -ge 1 -and @(Get-Content "$PfRun\feed.log" | Where-Object { $_ -match 'v2-i18n/en-US\.json HTTP/1\.1 -> 200' }).Count -ge 1) "ocr: $t"
+Check 'its line is the first point of the en Store notes' ($t -match 'Typing Chinese in the Peek search' -and (Since 'update card: its line line_from="Store notes"').Count -ge 1 -and @(Get-Content "$PfRun\feed.log" | Where-Object { $_ -match 'v2-i18n/en\.json HTTP/1\.1 -> 200' }).Count -ge 1) "ocr: $t"
 $m = TrayMenu; Start-Sleep -Milliseconds 500
 $menu = if ($m -ne [IntPtr]::Zero) { MenuTexts $m } else { '' }
 [G]::Press(0x1B); Start-Sleep -Milliseconds 400; [G]::Press(0x1B); [G]::MoveTo(700, 450)
@@ -234,7 +234,7 @@ Start-Sleep -Seconds 2
 Check 'the tray item opens the download page in the ZIP edition' ((Since 'update: update now').Count -ge 1 -and (Since 'update: release page opened').Count -ge 1) ((Since 'update: update now|release page') -join ' | ')
 Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 
-Case 'the card''s line in Chinese and in German'
+Case 'the card''s line in Chinese and in Vietnamese'
 Restart -Lang 'zh-CN'
 $card = WaitLine 'update card shown' 15
 Start-Sleep -Milliseconds 800
@@ -245,9 +245,9 @@ $n = NoticeWin; $r = Rect $n
 [G]::Click($r.R - 70, $r.B - 34); Start-Sleep -Seconds 2
 Check 'the ZIP card''s button opens the download page' ((Since 'update: update now').Count -ge 1 -and (Since 'update: release page opened').Count -ge 1) ((Since 'update: update now|release page') -join ' | ')
 Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-Restart -Lang 'de'
+Restart -Lang 'vi'
 $card = WaitLine 'update card shown' 15
-Check 'German (no file in the feed): the general line, after one quiet log line' ($card -and (Since 'Store notes not read').Count -ge 1 -and (Since 'update card: its line line_from="general"').Count -ge 1) ((Since 'Store notes|its line') -join ' | ')
+Check 'Vietnamese (no file in the feed): the general line, after one quiet log line' ($card -and (Since 'Store notes not read').Count -ge 1 -and (Since 'update card: its line line_from="general"').Count -ge 1) ((Since 'Store notes|its line') -join ' | ')
 CloseNotice | Out-Null
 Pf settings set language en | Out-Null
 
@@ -261,7 +261,7 @@ Check 'with 自动检查更新 off nothing is asked' ($skip -and (FeedHits) -eq 
 Pf settings set autoCheckUpdates true | Out-Null
 
 Case 'offline: nothing shown, one retry'
-Restart 'http://127.0.0.1:8799/repos/DayuanJiang/PecoFence/releases/latest'
+Restart 'http://127.0.0.1:8799/repos/nguyenminhhieu19nht/YuuDesk/releases'
 $fail = WaitLine 'update: the automatic check failed; one more try' 40
 $again = WaitLine 'update: the automatic check failed again; next try tomorrow' 40
 Start-Sleep -Seconds 2

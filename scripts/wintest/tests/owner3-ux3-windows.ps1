@@ -228,8 +228,8 @@ function PartU() {
   CloseSettings; PfQuit; Start-Sleep -Seconds 2
   $dead = New-Object Net.Sockets.TcpListener ([Net.IPAddress]::Loopback), 43591
   $dead.Start()
-  $env:PECOFENCE_UPDATE_URL = 'http://127.0.0.1:43591/repos/DayuanJiang/PecoFence/releases/latest'
-  $env:PECOFENCE_UPDATE_SITE_URL = 'http://127.0.0.1:43591/update.json'
+  $env:PECOFENCE_UPDATE_URL = 'http://127.0.0.1:43591/repos/nguyenminhhieu19nht/YuuDesk/releases'
+  $env:PECOFENCE_UPDATE_SITE_URL = "$env:PECOFENCE_UPDATE_URL/latest"
   PfStart -Lang zh-CN
   Pf settings set theme light | Out-Null
   Start-Sleep -Seconds 2

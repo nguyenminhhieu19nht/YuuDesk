@@ -124,13 +124,13 @@ pub enum Command {
     /// Deterministic Auto-Organizer (no AI): file desktop items into the best fence, sort each
     /// fence, fit and align the fences on an even grid and gather the widget fences
     #[command(
-        after_help = "Example: pecofence-cli organize --all\n         pecofence-cli organize --sort-apps\n\nAlways saves a `before-auto-organize` snapshot first: `snapshot restore <id>` or Ctrl+Z puts it back."
+        after_help = "Example: pecofence-cli organize --all\n         pecofence-cli organize --sort-apps\n\nRestore the saved `before-auto-organize` layout with `snapshot restore <id>`."
     )]
     Organize {
         /// Run every step: route items, sort, fit, align, gather widgets
         #[arg(long, conflicts_with = "sort_apps")]
         all: bool,
-        /// Only file apps and files into the best fence; leaves every fence where it is
+        /// Rescan the desktop and group only apps and shortcuts in existing fences
         #[arg(long)]
         sort_apps: bool,
     },

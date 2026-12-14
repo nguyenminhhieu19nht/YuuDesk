@@ -13,14 +13,22 @@
 //! that starts after a power cut is the old one with this code. A new version that twice does
 //! not get through its first minute is undone the same way.
 //!
-//! What a later version must keep for an update from this one: its zip holds `pecofence.exe`,
-//! which ends with exit code 0 when started with an argument while another PecoFence runs.
+//! YuuDesk ZIPs keep the original binary names at the archive root. `pecofence.exe`
+//! ends with exit code 0 when started with an argument while another copy runs.
 
 use std::io::{Read, Seek, Write};
 use std::path::{Path, PathBuf};
 use std::{fs, io};
 
 pub const EXE: &str = "pecofence.exe";
+const REQUIRED_FILES: [&str; 6] = [
+    EXE,
+    "pecofence-watchdog.exe",
+    "pecofence-shell.exe",
+    "pecofence-cli.exe",
+    "pecofence-plugin-check.exe",
+    "WebView2Loader.dll",
+];
 /// The downloaded zip and what tar unpacks from it.
 pub const TMP: &str = ".update-tmp";
 /// The unpacked files after their checks; emptied by the swap.
@@ -138,7 +146,7 @@ pub fn prepare(dir: &Path) -> io::Result<fs::File> {
     Ok(lock)
 }
 
-/// After tar unpacked the zip into `TMP`: the folder becomes `NEW` when it holds the exe. An
+/// After tar unpacked the zip into `TMP`: the folder becomes `NEW` when complete. An
 /// entry named `config`, file or folder, in any case, is left out: the user's configuration is
 /// never a zip's to replace. The files are written through to the disk first: a power cut right
 /// after the swap must not leave a program file with holes.
@@ -153,10 +161,13 @@ pub fn stage(dir: &Path) -> Result<(), String> {
                 .map_err(|e| format!("config in the zip: {e}"))?;
         }
     }
-    if !tmp.join(EXE).is_file() {
-        return Err(format!("the zip holds no {EXE}"));
+    let files = files_in(&tmp).map_err(|e| format!("the unpacked zip: {e}"))?;
+    for name in REQUIRED_FILES {
+        if !files.iter().any(|file| file.as_os_str() == name) {
+            return Err(format!("the zip holds no {name} at its root"));
+        }
     }
-    for file in files_in(&tmp).map_err(|e| format!("the unpacked zip: {e}"))? {
+    for file in files {
         fs::OpenOptions::new()
             .write(true)
             .open(tmp.join(&file))
@@ -369,6 +380,10 @@ mod tests {
         for (file, text) in [
             (EXE, "exe 2"),
             ("pecofence-watchdog.exe", "watchdog 2"),
+            ("pecofence-shell.exe", "shell 2"),
+            ("pecofence-cli.exe", "cli 2"),
+            ("pecofence-plugin-check.exe", "plugin check 2"),
+            ("WebView2Loader.dll", "loader 2"),
             ("README.md", "readme 2"),
             ("docs/new.md", "new in 2"),
             ("Config/config.json", "the zip's settings"),
@@ -434,7 +449,7 @@ mod tests {
     #[test]
     fn the_swap_replaces_the_zips_files_and_keeps_the_users() {
         let (dir, mut lock) = folder("swap");
-        assert_eq!(apply(&dir, &mut lock), Ok(4));
+        assert_eq!(apply(&dir, &mut lock), Ok(8));
         assert!(is_version(&dir, "2"));
         assert_eq!(text(&dir, "docs/new.md"), "new in 2");
         // A configuration in the zip, whatever its letters, is left out (where names differ
@@ -461,7 +476,7 @@ mod tests {
         );
         let (error, not_back) = apply(&dir, &mut lock).unwrap_err();
         assert!(
-            error.contains("2 files put back, 0 not") && not_back == 0,
+            error.contains("6 files put back, 0 not") && not_back == 0,
             "{error}"
         );
         assert!(
@@ -606,12 +621,12 @@ mod tests {
     #[test]
     fn a_new_version_that_is_not_confirmed_can_be_undone() {
         let (dir, mut lock) = folder("unconfirmed");
-        assert_eq!(apply(&dir, &mut lock), Ok(4));
+        assert_eq!(apply(&dir, &mut lock), Ok(8));
         assert!(unconfirmed(&dir, &mut lock));
         assert_eq!(note_start(&mut lock).unwrap(), 1);
         assert!(unconfirmed(&dir, &mut lock));
         assert_eq!(note_start(&mut lock).unwrap(), 2);
-        assert_eq!(roll_back(&dir, &mut lock), (4, 0));
+        assert_eq!(roll_back(&dir, &mut lock), (8, 0));
         assert!(is_version(&dir, "1") && user_files_are_there(&dir));
         assert!(!dir.join("docs").exists());
         // The new exe is back in NEW (it may be running), the list is empty: the next start
@@ -619,6 +634,22 @@ mod tests {
         assert!(!unfinished(&dir, &mut lock) && !unconfirmed(&dir, &mut lock));
         assert_eq!(text(&dir.join(NEW), EXE), "exe 2");
         assert!(remove_leftovers(&dir));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn every_binary_must_be_at_the_zip_root() {
+        let (dir, _lock) = folder("incomplete");
+        let tmp = dir.join(TMP);
+        fs::rename(dir.join(NEW), &tmp).unwrap();
+        fs::create_dir(tmp.join("nested")).unwrap();
+        for name in REQUIRED_FILES {
+            let nested = tmp.join("nested").join(name);
+            fs::rename(tmp.join(name), &nested).unwrap();
+            assert!(stage(&dir).unwrap_err().contains(name));
+            assert!(!dir.join(NEW).exists() && is_version(&dir, "1"));
+            fs::rename(nested, tmp.join(name)).unwrap();
+        }
         fs::remove_dir_all(&dir).unwrap();
     }
 

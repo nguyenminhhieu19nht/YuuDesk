@@ -23,12 +23,16 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 UNINSTALL = r"Software\Microsoft\Windows\CurrentVersion\Uninstall"
 RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
-PAYLOAD = {
+COMMON_BINARIES = {
     "pecofence.exe", "pecofence-cli.exe", "pecofence-watchdog.exe",
-    "pecofence-shell.exe", "WebView2Loader.dll", "LICENSE",
+    "pecofence-shell.exe", "WebView2Loader.dll",
+}
+PAYLOAD = COMMON_BINARIES | {
+    "LICENSE",
     "LICENSE-WebView2Loader.txt", "THIRD-PARTY-LICENSES.txt", "README.md",
     "UPGRADING.md", "SKILL.md",
 }
+ZIP_ONLY = {"pecofence-plugin-check.exe"}
 HIDDEN = subprocess.STARTUPINFO()
 HIDDEN.dwFlags |= subprocess.STARTF_USESHOWWINDOW
 HIDDEN.wShowWindow = 0
@@ -82,30 +86,37 @@ def find_iscc(path):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--target-dir", type=Path, default=ROOT / "target/package")
-    parser.add_argument("--repository", default=os.getenv("GITHUB_REPOSITORY") or "DayuanJiang/PecoFence")
+    parser.add_argument("--portable-only", action="store_true", help="Verify the ZIP without building or running an installer")
+    parser.add_argument("--repository", default="nguyenminhhieu19nht/YuuDesk")
     parser.add_argument("--iscc", help="ISCC.exe; default: the ISCC variable, PATH, then common install folders")
     args = parser.parse_args()
-    iscc = find_iscc(args.iscc)
     version = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["workspace"]["package"]["version"]
-    base = f"pecofence-v{version}-x64"
+    base = f"YuuDesk-{version}-x64"
     dist = ROOT / "dist"
+    portable = dist / f"{base}.zip"
     payload = dist / ".staging" / f"{base}-installed"
     passed = []
 
-    for suffix in ("portable.zip", "setup.exe"):
-        asset = dist / f"{base}-{suffix}"
+    for asset in ([portable] if args.portable_only else [portable, dist / f"{base}-setup.exe"]):
         expected = f"{digest(asset.read_bytes())}  {asset.name}\n"
         assert Path(str(asset) + ".sha256").read_text(encoding="utf-8") == expected
-    assert set(p.name for p in payload.iterdir()) == PAYLOAD
-    with zipfile.ZipFile(dist / f"{base}-portable.zip") as archive:
-        assert set(archive.namelist()) == PAYLOAD, "Unexpected files or directories in ZIP"
-        for name in ("pecofence.exe", "pecofence-cli.exe", "pecofence-watchdog.exe", "pecofence-shell.exe",
-                     "WebView2Loader.dll"):
+    if not args.portable_only:
+        assert set(p.name for p in payload.iterdir()) == PAYLOAD
+    with zipfile.ZipFile(portable) as archive:
+        assert sorted(archive.namelist()) == sorted(PAYLOAD | ZIP_ONLY | {"NOTICE"}), "Unexpected ZIP contents or duplicate names"
+        for name in COMMON_BINARIES | ZIP_ONLY:
             portable_bytes = archive.read(name)
-            assert portable_bytes == (payload / name).read_bytes(), f"Different binaries: {name}"
+            if not args.portable_only and name in COMMON_BINARIES:
+                assert portable_bytes == (payload / name).read_bytes(), f"Different binaries: {name}"
             source = (ROOT / "third_party/webview2/WebView2Loader.x64.dll" if name.endswith(".dll")
                       else args.target_dir / "release" / name)
             assert portable_bytes == source.read_bytes(), f"Stale payload: {name}"
+        assert archive.read("NOTICE") == (ROOT / "NOTICE").read_bytes()
+        assert archive.testzip() is None
+    if args.portable_only:
+        print(f"Verified {portable.name}, all six binaries, notices and SHA-256")
+        return
+    iscc = find_iscc(args.iscc)
     passed.append("ZIP and setup payloads, identical build outputs and both checksums")
 
     identity = uuid.uuid4().hex[:12]

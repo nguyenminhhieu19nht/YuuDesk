@@ -1136,6 +1136,10 @@ impl App {
                         for s in list {
                             match s.as_str() {
                                 "route_items" | "route" => o.route_items = true,
+                                "sort_apps" => {
+                                    o.route_items = true;
+                                    o.apps_only = true;
+                                }
                                 "sort_contents" | "sort" => o.sort_contents = true,
                                 "fit_dimensions" | "fit" => o.fit_dimensions = true,
                                 "align_grid" | "align" => o.align_grid = true,
@@ -1148,12 +1152,15 @@ impl App {
                     }
                 };
                 let result = self.run_organize(opts);
+                if result.get("error").is_some() {
+                    return Err(IpcError::internal(
+                        "No safety snapshot available; desktop unchanged",
+                    ));
+                }
                 let changed = result["routed"].as_u64().unwrap_or(0) > 0
                     || result["compact"].as_u64().unwrap_or(0) > 0
-                    || steps.is_none()
-                    || steps
-                        .as_deref()
-                        .is_some_and(|s| s.iter().any(|x| x != "route_items" && x != "route"));
+                    || result["arranged"].as_u64().unwrap_or(0) > 0
+                    || result["sorted"].as_u64().unwrap_or(0) > 0;
                 Ok(pecofence_ipc::mutation(changed, None, result))
             }
 

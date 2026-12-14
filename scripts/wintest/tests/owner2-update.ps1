@@ -1,15 +1,12 @@
-# The update check's second source, the website's update.json, against local stand-ins for both
-# sources (PECOFENCE_UPDATE_URL for GitHub's API, PECOFENCE_UPDATE_SITE_URL for the site's file;
+# Test the releases list and the latest-release fallback against local stand-ins
+# (PECOFENCE_UPDATE_URL for the list, PECOFENCE_UPDATE_SITE_URL for latest;
 # assets/serve-update.ps1 answers both on port 8721 and, with -Hang, takes connections on 8722
 # without ever answering; nothing listens on 8798 and 8799):
-#   A  GitHub refuses, the site answers: the automatic check shows the card with the site's line,
-#      and its button opens the site's download page
-#   B  GitHub never answers: the button in Settings has its answer from the site after 8 s
-#   C  both fail: the automatic check stays quiet; the button's check says so, names the site's
-#      address and offers the download page
-#   D  GitHub answers: the site is not asked
-#   E  GitHub answers but the Store notes file of the UI language cannot be read there (French:
-#      the feed has none): the card's line comes from the site's copy
+#   A  The list refuses, latest answers: the card opens the YuuDesk tag page
+#   B  The list hangs: Settings has its answer from latest after 8 s
+#   C  Both fail: automatic checks stay quiet, manual checks offer GitHub Releases
+#   D  The list answers: latest is not asked
+#   E  Localized notes are unavailable: the card still shows
 #   F  installer edition, Update on the card, the download fails (the feed serves no setup): the
 #      About page opens, says so and offers the download page
 #   G  installer edition, Update on the card, a slow download (port 8723 answers the setup 25 s
@@ -20,14 +17,14 @@ function Lines($re) { return @(PfLogAll | Where-Object { $_ -match $re -and $_ -
 function Since($re) { return @(Lines $re | Where-Object { $_.Length -gt 27 -and $_.Substring(0, 27) -ge $script:Since }) }
 function WaitLine($re, $sec = 20) { for ($i = 0; $i -lt $sec * 4; $i++) { $l = @(Since $re); if ($l.Count) { return $l[-1] }; Start-Sleep -Milliseconds 250 }; return $null }
 function CardText($name) { $n = NoticeWin; if ($n -eq [IntPtr]::Zero) { return '' }; $r = Rect $n; return (OcrText $r.L $r.T ($r.R - $r.L) ($r.B - $r.T) $name) }
-function SiteHits() { return @(Get-Content "$PfRun\feed.log" -ErrorAction SilentlyContinue | Where-Object { $_ -match 'GET /update\.json' }).Count }
-# PecoFence again with a clean notice record: GitHub's stand-in on port $Api, the site's on $Site;
+function LatestHits() { return @(Get-Content "$PfRun\feed.log" -ErrorAction SilentlyContinue | Where-Object { $_ -match 'YuuDesk/releases/latest HTTP' }).Count }
+# Start again with a clean notice record and a separate port for each API.
 # $Delays = first check, between checks, retry after a failure, check after a resume (ms).
-function Again([int]$Api, [int]$Site, [string]$Delays = '4000,600000,600000,600000', [string]$Lang = 'en') {
+function Again([int]$Api, [int]$Latest, [string]$Delays = '4000,600000,600000,600000', [string]$Lang = 'en') {
   PfQuit
   if ($script:Notices) { Remove-Item $script:Notices -ErrorAction SilentlyContinue }
-  $env:PECOFENCE_UPDATE_URL = "http://127.0.0.1:$Api/repos/DayuanJiang/PecoFence/releases/latest"
-  $env:PECOFENCE_UPDATE_SITE_URL = "http://127.0.0.1:$Site/update.json"
+  $env:PECOFENCE_UPDATE_URL = "http://127.0.0.1:$Api/repos/nguyenminhhieu19nht/YuuDesk/releases"
+  $env:PECOFENCE_UPDATE_SITE_URL = "http://127.0.0.1:$Latest/repos/nguyenminhhieu19nht/YuuDesk/releases/latest"
   $env:PECOFENCE_TEST_UPDATE_MS = $Delays
   $env:PECOFENCE_WEBVIEW_ARGS = '--remote-debugging-port=9352'
   $script:Since = [DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ss.ffffff') + 'Z'
@@ -43,7 +40,7 @@ function SiteButton() { return [bool](Js "(() => { const b = document.getElement
 Case 'setup'
 CloseWindows
 # The feed offers the build's version plus one patch (the CLI says the version without the app).
-$v = [version]((& "$PfBin\pecofence-cli.exe" describe 2>$null | Out-String) | ConvertFrom-Json).cli
+$v = [version](((& "$PfBin\pecofence-cli.exe" describe 2>$null | Out-String) | ConvertFrom-Json).cli -replace '[-+].*$','')
 $script:Next = "$($v.Major).$($v.Minor).$($v.Build + 1)"
 $script:NextRe = [regex]::Escape($script:Next)
 Log "build $v, the feed offers $script:Next"
@@ -53,25 +50,26 @@ $slow = Start-Process powershell.exe -ArgumentList '-NoProfile', '-ExecutionPoli
 Start-Sleep -Seconds 2
 Check 'the stand-ins run' ($feed -and -not $feed.HasExited -and $hang -and -not $hang.HasExited -and $slow -and -not $slow.HasExited) ''
 
-Case 'A: GitHub refuses, the site answers (automatic check)'
+Case 'A: release list refuses, latest answers (automatic check)'
+$before = LatestHits
 Again 8799 8721
 $st = PfJson status
 $script:Notices = Join-Path (Split-Path $st.configPath) 'notices.json'
-$ask = WaitLine 'update: no answer from GitHub; asking the site' 25
-$ans = WaitLine 'update: answer from the site' 15
+$ask = WaitLine 'update: release list unavailable; asking for latest' 25
+$ans = WaitLine 'update available' 15
 $card = WaitLine 'update card shown' 15
 Start-Sleep -Milliseconds 800
-$t = CardText 'card-site'
-Shot 'a1-card-from-site'
-Check 'GitHub''s address refuses: the check goes on to the site''s file and finds the new version there' ($ask -and $ans -match "version=$script:NextRe" -and (SiteHits) -ge 1) "$ask | $ans | site hits $(SiteHits)"
-Check 'the card shows, with the line from the site''s file' ($card -and $t -match $script:NextRe -and $t -match 'From the site') "ocr: $t"
+$t = CardText 'card-latest'
+Shot 'a1-card-from-latest'
+Check 'latest returned a newer version' ($ask -and $ans -match "version=$script:NextRe" -and (LatestHits) -gt $before) "$ask | $ans | latest hits $(LatestHits)"
+Check 'the card shows the notes from the available port' ($card -and $t -match $script:NextRe -and $t -match 'Typing Chinese in the Peek search') "ocr: $t"
 $n = NoticeWin
 if ($n -ne [IntPtr]::Zero) { $r = Rect $n; [G]::Click($r.R - 70, $r.B - 34); Start-Sleep -Seconds 2 }
 $page = "$(Since 'update: release page opened')"
-Check 'its Download button opens the site''s download page' ($page -match 'pecofence\.jiang\.jp/#download') "$page"
+Check 'Download opens the YuuDesk tag page' ($page -match "https://github\.com/nguyenminhhieu19nht/YuuDesk/releases/tag/v$script:NextRe") "$page"
 Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 
-Case 'B: GitHub never answers, the site does (the button in Settings)'
+Case 'B: release list never answers, latest does (the button in Settings)'
 Again 8722 8721 '600000,600000,600000,600000'
 $open = OpenAbout
 $t0 = Get-Date
@@ -79,8 +77,8 @@ PageClick '#updateAction'
 $found = ''
 for ($i = 0; $i -lt 80; $i++) { $s = Status; if ($s -match $script:NextRe) { $found = $s; break }; Start-Sleep -Milliseconds 250 }
 $sec = [Math]::Round(((Get-Date) - $t0).TotalSeconds, 1)
-Shot 'b1-found-through-the-site'
-Check 'GitHub never answers: about 8 s later the answer comes from the site and the page offers the new version' ($open -and $found -and $sec -ge 7 -and $sec -le 13) "after $sec s the page says '$(Status)' | $(Since 'update: answer from the site')"
+Shot 'b1-found-through-latest'
+Check 'latest returns the new version after the 8 s list timeout' ($open -and $found -and $sec -ge 7 -and $sec -le 13) "after $sec s the page says '$(Status)' | $(Since 'asking for latest')"
 
 Case 'C: both fail'
 Again 8799 8798
@@ -88,41 +86,40 @@ $open = OpenAbout
 WaitLine 'update: the automatic check failed; one more try' 40 | Out-Null
 Start-Sleep -Seconds 1
 # The app's own log names the sources (the shareable copy of the line keeps only the codes).
-$fail = "$(Since 'update: the automatic check failed; one more try' | Where-Object { $_ -match 'GitHub:' })"
-Check 'the automatic check fails quietly: one log line that names both sources, no card, nothing on the page' ($open -and $fail -match 'GitHub:' -and $fail -match 'the site:' -and (NoticeWin) -eq [IntPtr]::Zero -and (Status) -eq '') "$fail | page: '$(Status)'"
+$fail = "$(Since 'update: the automatic check failed; one more try' | Where-Object { $_ -match 'GitHub releases:' })"
+Check 'the automatic check fails quietly: one log line that names both sources, no card, nothing on the page' ($open -and $fail -match 'GitHub releases:' -and $fail -match 'latest:' -and (NoticeWin) -eq [IntPtr]::Zero -and (Status) -eq '') "$fail | page: '$(Status)'"
 PageClick '#updateAction'
 $s = ''
 for ($i = 0; $i -lt 120; $i++) { $s = Status; if ($s -and $s -notmatch 'Checking') { break }; Start-Sleep -Milliseconds 250 }
-Check 'the button''s check says that GitHub and the site gave no answer, and names the site''s address' ($s -match 'GitHub' -and $s -match 'pecofence\.jiang\.jp') "page: '$s'"
+Check 'the manual check directs the user to YuuDesk releases on GitHub' ($s -match 'GitHub' -and $s -match 'YuuDesk') "page: '$s'"
 $retry = "$(Js "document.getElementById('updateAction').textContent")"
 Check 'Open download page shows beside Check for updates' ((SiteButton) -and $retry -eq 'Check for updates') "extra button=$(SiteButton) main button='$retry'"
-# The same card in Chinese, for the picture; its button opens the Chinese download page.
+# The same card in Chinese opens the same releases page.
 Pf settings set language zh-CN | Out-Null
 Start-Sleep -Seconds 2
 $r = PageRect '#updateCard'
 if ($r) { Crop 'c1-both-fail-zh' ($r.x - 10) ($r.y - 10) ($r.w + 20) ($r.h + 20) | Out-Null }
 if (SiteButton) { PageClick '#updateSite'; Start-Sleep -Seconds 2 }
 $page = "$(Since 'update: release page opened')"
-Check 'the button opens the site''s download page in the UI language' ($page -match 'pecofence\.jiang\.jp/zh-CN/#download') "$page"
+Check 'the button opens YuuDesk releases' ($page -match 'https://github\.com/nguyenminhhieu19nht/YuuDesk/releases(?!/)') "$page"
 Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Pf settings set language en | Out-Null
 
-Case 'D: GitHub answers, the site is not asked'
-$before = SiteHits
+Case 'D: the list answers, latest is not asked'
+$before = LatestHits
 Again 8721 8721
 $card = WaitLine 'update card shown' 25
 Start-Sleep -Milliseconds 800
 $t = CardText 'card-github'
-Check 'GitHub answers: the card''s line is the Store notes'' and the site''s file is not asked' ($card -and $t -match 'Typing Chinese in the Peek search' -and $t -notmatch 'From the site' -and (SiteHits) -eq $before -and (Since 'asking the site').Count -eq 0) "ocr: $t | site hits $before -> $(SiteHits)"
+Check 'the card reads Store notes without requesting latest' ($card -and $t -match 'Typing Chinese in the Peek search' -and (LatestHits) -eq $before -and (Since 'asking for latest').Count -eq 0) "ocr: $t | latest hits $before -> $(LatestHits)"
 CloseNotice | Out-Null
 
-Case 'E: the Store notes cannot be read from GitHub, the site has the line'
-Again 8721 8721 '4000,600000,600000,600000' 'fr'
+Case 'E: missing Vietnamese Store notes'
+Again 8721 8721 '4000,600000,600000,600000' 'vi'
 $card = WaitLine 'update card shown' 25
 Start-Sleep -Milliseconds 800
-$t = CardText 'card-fr'
-$from = "$(Since 'update: Store notes not read from GitHub; the line of the site.s copy')"
-Check 'French (no Store notes file in the feed): the card''s line comes from the site''s copy' ($card -and $from -match 'found=true' -and $t -match 'Depuis le site') "ocr: $t | $from"
+$from = "$(Since 'update: Store notes not read from GitHub')"
+Check 'the card shows the general line without another metadata request' ($card -and $from -and (Since 'update card: its line line_from="general"').Count -ge 1 -and (LatestHits) -eq $before) "$card | $from"
 CloseNotice | Out-Null
 Pf settings set language en | Out-Null
 
@@ -141,7 +138,7 @@ $open = $win -ne [IntPtr]::Zero -and (PfSettings)
 $s = if ($open) { Status } else { '' }
 Start-Sleep -Milliseconds 500
 Shot 'f1-download-failed'
-Check 'Update on the card, the setup cannot be downloaded: the About page opens and says so, with the site''s address' ($card -match 'installs=true' -and $failed -and $open -and $s -match 'pecofence\.jiang\.jp' -and (JsWait "document.querySelector('nav a.sel').dataset.page === 'about'" 5)) "settings window=$win page: '$s' card=$([bool]($card -match 'installs=true')) failed=$([bool]$failed)"
+Check 'setup download failure opens About with a link to YuuDesk releases' ($card -match 'installs=true' -and $failed -and $open -and $s -match 'YuuDesk' -and $s -match 'GitHub' -and (JsWait "document.querySelector('nav a.sel').dataset.page === 'about'" 5)) "settings window=$win page: '$s' card=$([bool]($card -match 'installs=true')) failed=$([bool]$failed)"
 Check 'Open download page shows there too' ($open -and (SiteButton)) "extra button=$(if ($open) { SiteButton })"
 Remove-Item "$PfApp\unins000.exe" -ErrorAction SilentlyContinue
 

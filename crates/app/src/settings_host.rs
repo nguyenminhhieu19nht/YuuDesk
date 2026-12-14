@@ -1195,7 +1195,9 @@ impl SettingsHost {
                 &format!("<script>{I18N_JS}</script>"),
             );
         let document = match kind {
-            HostKind::Settings => document,
+            HostKind::Settings => {
+                document.replace("/*__STUDIO_JS__*/", include_str!("../../../ui/studio.js"))
+            }
             HostKind::SmartEditor => document.replacen(
                 "<title>YuuDesk 设置</title>",
                 "<title>PecoFence smart fence editor</title>",

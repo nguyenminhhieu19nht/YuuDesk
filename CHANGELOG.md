@@ -1,6 +1,16 @@
 # Changelog
 
-## Unreleased
+## 2.0.0-beta
+
+- Auto-Organizer rescans the Windows desktop on demand, recognizes manually grouped apps and measures each fence's displayed rows. Apps-only sorting leaves documents alone.
+- Portable packaging verifies all six binaries against the build, includes NOTICE and checks the archive checksum.
+- Layout Studio previews five per-monitor arrangements, protects pinned fences and checks geometry before applying. A single undo step restores the previous positions.
+- Pocket is an installable web app. Transfer a layout via QR or JSON and review it in Studio before applying. Stale revisions are refused.
+- The Hub adds status, quick search and snapshot recovery. Settings adds a starter guide and keyboard navigation.
+- Space preview can edit a still image and save a PNG, JPEG or WebP copy.
+- The updater follows YuuDesk releases, handles prereleases and checks the complete portable payload.
+
+## Earlier YuuDesk additions
 
 - **Three display languages: English (default), Tiếng Việt and 简体中文.** The app ships exactly
   `en`, `vi` and `zh-CN`; the Chinese source strings are still the catalog keys, and `zh-CN`

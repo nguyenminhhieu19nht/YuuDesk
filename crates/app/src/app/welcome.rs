@@ -3,7 +3,7 @@
 //!   tabs); 「下一条」 shows the next, the last one's button opens the online manual (also on
 //!   Settings › 「关于」), × or the timeout ends them;
 //! - a start after an update to a release with a what's-new notice shows that once; its button
-//!   opens Settings › 「小工具」 at the list of plugins;
+//!   opens Settings › Fences at Layout Studio;
 //! - while 对话框跳转 is off, the first file dialog that comes up while File Explorer shows
 //!   another folder is offered a jump there (`dialog_jump::set_offering`), once; taking it jumps
 //!   the dialog and switches the tool on;
@@ -38,16 +38,17 @@ use super::*;
 /// Kept beside config.json, so each test instance has its own.
 const FILE: &str = "notices.json";
 /// The what's-new notice of this build: bumped when a release brings one of its own
-/// (1: 0.3.0, 2: 0.5.2, 3: 1.0.1-beta). A first start records it as seen, so new users get the
+/// (1: 0.3.0, 2: 0.5.2, 3: 1.0.1-beta, 4: 2.0.0-beta). A first start records it as seen, so new users get the
 /// tips instead.
-const WHATS_NEW: u32 = 3;
+const WHATS_NEW: u32 = 4;
 /// The release the what's-new notice is about, as its title names it: major.minor, since
 /// people come to it from several versions (0.4.0, 0.5.0, 0.5.6). The test
 /// `the_whats_new_card_is_about_this_release` fails once the workspace version is past it.
-const WHATS_NEW_RELEASE: &str = "1.0";
+const WHATS_NEW_RELEASE: &str = "2.0";
 /// The what's-new notice's lines (at most three, the most useful first) and its button.
-const WHATS_NEW_LINES: &str = "· “YuuDesk 快捷面板”：按 Ctrl+Alt+H 打开，常用开关、截图、整理桌面都在这\n· “私人保险箱”：给栅栏设个密码，锁上后里面的文件谁也看不到\n· 选中图标按空格，不打开程序就能预览内容";
-const WHATS_NEW_BUTTON: &str = "试试快捷面板";
+const WHATS_NEW_LINES: &str =
+    "· 预览五种布局，固定重要栅栏\n· 扫码用手机调整布局\n· 按空格编辑图片并保存副本";
+const WHATS_NEW_BUTTON: &str = "布局工作室";
 /// The settings page element the 对话框跳转 notice scrolls to.
 const DIALOG_JUMP_DEMO: &str = "dialogJumpDemo";
 
@@ -828,10 +829,7 @@ impl App {
         match which {
             Welcome::Tip(i) if i + 1 < self.tips().len() => self.show_welcome(Welcome::Tip(i + 1)),
             Welcome::Tip(_) => self.open_manual(),
-            Welcome::WhatsNew => {
-                // The card names the Hub: its button opens it.
-                self.queue.push(Command::OpenHub { toggle: false });
-            }
+            Welcome::WhatsNew => self.open_settings_page("fences", Some("studioLaunch")),
             Welcome::DialogJumpOn => self.open_settings_page("peek", Some(DIALOG_JUMP_DEMO)),
             Welcome::RuleAdded { .. } => self.open_settings_page("rules", None),
             Welcome::DialogJump { dialog, dir } => {

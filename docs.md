@@ -1,5 +1,7 @@
 # YuuDesk guide
 
+[YuuDesk 2.0 · Studio, Pocket and image editing · Tiếng Việt / English](docs/YUUDESK-2.md)
+
 [English](README.md) | [Tiếng Việt](README.vi.md) | [简体中文](README.zh-CN.md) | [Detailed Docs](docs.md)
 
 YuuDesk groups Windows desktop icons into panels called **fences**. You can keep project shortcuts together, show a folder as a panel or give new downloads a predictable place. A regular fence records which icons belong together. A folder portal points to a real directory, so dropping files into it can move them on disk.
@@ -60,7 +62,7 @@ Double-click a title to roll a fence up or expand it. Enable hover expansion for
 
 The classifier uses local rules and metadata without an AI service. It recognizes common launcher patterns, including Steam links and `Update.exe` wrappers. It skips manually assigned items and Windows namespace entries. It does not create a new category fence for every file. An unmatched item may stay put. Give existing fences descriptive titles such as **Games**, **Documents** or **Images**.
 
-The organizer attempts to save `before-auto-organize` first. If the snapshot list is full of user snapshots the operation can still run without creating one. Check `snapshotId` in the CLI result or the snapshot list. Restore a saved layout to reverse a reorganization. Snapshots cannot recover files moved or deleted on disk.
+The organizer saves `before-auto-organize` first. If the snapshot list is full of user snapshots the operation stops. Check `snapshotId` in the CLI result or the snapshot list. Restore a saved layout to reverse a reorganization. Snapshots cannot recover files moved or deleted on disk.
 
 ## Hub and Vault
 

@@ -1,6 +1,16 @@
-# YuuDesk
+# YuuDesk 2.0.0-beta
 
 [English](README.md) | [Tiếng Việt](README.vi.md) | [简体中文](README.zh-CN.md) | [Detailed Docs](docs.md)
+
+[Tải bản Windows x64](https://github.com/nguyenminhhieu19nht/YuuDesk/releases/tag/v2.0.0-beta) · [Mở Pocket](https://nguyenminhhieu19nht.github.io/YuuDesk/) · [Hướng dẫn tiếng Việt và English](docs/YUUDESK-2.md)
+
+**Sắp xếp desktop Windows theo từng màn hình.** Vào **Cài đặt → Khung → Studio bố cục**, thử năm mẫu, ghim khung và kiểm tra vị trí trước khi áp dụng. Quét QR để chỉnh bố cục trên điện thoại. Chọn ảnh trong khung rồi nhấn `Space` để chỉnh và lưu bản sao.
+
+![Studio bố cục với dữ liệu mẫu](docs/images/studio-v2.png)
+
+## English
+
+Download the [Windows x64 ZIP](https://github.com/nguyenminhhieu19nht/YuuDesk/releases/tag/v2.0.0-beta), extract it and run `pecofence.exe`. Try five arrangements in **Settings → Fences → Layout Studio**, pin fences and check for overlaps. Scan a QR code to edit on your phone. Select a picture and press `Space` to edit and save a copy. [Windows and phone guide](docs/YUUDESK-2.md#english)
 
 Give your Windows desktop a personal touch. Group shortcuts, sort files automatically and keep your wallpaper in view.
 
@@ -15,7 +25,7 @@ YuuDesk builds directly on the architecture and interface of **[PecoFence](https
 
 ## What YuuDesk adds to PecoFence
 
-- **Auto-Organizer** matches apps to existing fences by shortcut target and file details, then fits and aligns fences per monitor.
+- **Auto-Organizer** rescans the personal and public desktops on demand. It matches apps to existing fences by title, shortcut target and apps you grouped by hand. Choose apps only or fit and align fences on each monitor too.
 - **Quick Control Hub & Vault** bring common settings together and let you hide a fence behind a password. Files remain unencrypted.
 - **Batch Edit & Space preview** let you style selected fences together and preview images or text without a separate viewer.
 

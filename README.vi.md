@@ -1,6 +1,14 @@
-# YuuDesk
+# YuuDesk 2.0.0-beta
 
 [English](README.md) | [Tiếng Việt](README.vi.md) | [简体中文](README.zh-CN.md) | [Tài liệu chi tiết](docs.md)
+
+[Tải ZIP cho Windows x64](https://github.com/nguyenminhhieu19nht/YuuDesk/releases/tag/v2.0.0-beta) · [Mở Pocket](https://nguyenminhhieu19nht.github.io/YuuDesk/) · [Hướng dẫn bản 2.0](docs/YUUDESK-2.md)
+
+Giải nén toàn bộ rồi chạy `pecofence.exe`. Vào **Cài đặt → Khung → Studio bố cục** để thử 5 mẫu sắp xếp, ghim khung và chỉnh trên điện thoại bằng QR. Chọn ảnh trong khung rồi nhấn `Space` để chỉnh và lưu bản sao.
+
+![Studio bố cục](docs/images/studio-v2.png)
+
+## Tổng quan
 
 Trang trí màn hình Windows theo cách của bạn. Gom lối tắt vào từng khung, tự động phân loại tệp và dọn gọn màn hình để có thêm khoảng trống cho hình nền.
 
@@ -15,7 +23,7 @@ YuuDesk được phát triển trực tiếp từ kiến trúc và giao diện c
 
 ## YuuDesk bổ sung gì so với PecoFence?
 
-- **Auto-Organizer** chọn khung phù hợp theo đích lối tắt và thông tin tệp, rồi chỉnh kích thước và căn khung theo từng màn hình.
+- **Auto-Organizer** quét lại Desktop cá nhân và công cộng khi bạn nhấn. Tên khung, đích lối tắt và ứng dụng bạn đã xếp thủ công giúp chọn khung phù hợp. Bạn có thể chỉ gom ứng dụng hoặc căn chỉnh thêm các khung theo từng màn hình.
 - **Hub & Vault** tập trung các tùy chọn thường dùng và cho phép ẩn nội dung khung bằng mật khẩu. Tệp trên ổ đĩa không được mã hóa.
 - **Chỉnh sửa hàng loạt và xem trước** giúp đổi giao diện các khung đã chọn cùng lúc và xem nhanh ảnh, văn bản bằng phím `Space`.
 

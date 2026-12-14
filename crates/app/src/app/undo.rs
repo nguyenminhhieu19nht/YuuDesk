@@ -180,6 +180,15 @@ impl App {
         self.undo_notice = None;
     }
 
+    /// Keep a whole Studio placement together, separate from previous drag gestures.
+    pub(super) fn note_studio_for_undo(&mut self, rects: Vec<(FenceId, RECT)>) {
+        self.push_undo(UndoStep::Bounds {
+            at: Instant::now(),
+            rects,
+            icons: None,
+        });
+    }
+
     /// A user move or resize of `fence` that left `before` (its expanded rect until then).
     pub(super) fn note_bounds_for_undo(&mut self, fence: FenceId, before: RECT) {
         // The drag that tore this tab off ends here: where the new window was let go belongs

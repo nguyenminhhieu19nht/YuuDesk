@@ -65,7 +65,8 @@ def main():
     custom_title = "名称 {1} custom"
     config["layouts"][0]["fences"][0]["title"] = custom_title
     config_path.write_text(json.dumps(config, ensure_ascii=False), encoding="utf-8")
-    lines = ["sleep 1200"]
+    # A cold WebView2 profile can take several seconds on the first run after a build.
+    lines = ["sleep 8000"]
     for language in LANGUAGES:
         settings["language"] = language
         lines.extend((
@@ -80,6 +81,7 @@ def main():
     log_path = Path(environment["LOCALAPPDATA"]) / "PecoFence" / f"pecofence.{instance}.log"
     log = log_path.read_text(encoding="utf-8")
     assert "settings: page ready" in log, "Embedded Settings document did not initialize"
+    assert log.index("settings: page ready") < log.index("interface language changed"), "Language switching began before Settings loaded"
     for language in LANGUAGES:
         assert re.search(r'interface language changed.*language="?'+re.escape(language)+r'(?:"|\s|$)', log), language
     assert saved["settings"]["language"] == "zh-CN", "Language preference was not saved"

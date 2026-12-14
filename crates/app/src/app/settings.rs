@@ -4,7 +4,8 @@
 use super::*;
 
 /// How to write a theme file (Settings › 常规 › 主题风格 › 自定义 · 主题文件).
-const THEME_GUIDE_URL: &str = "https://github.com/DayuanJiang/PecoFence/blob/main/docs/THEMES.md";
+const THEME_GUIDE_URL: &str =
+    "https://github.com/nguyenminhhieu19nht/YuuDesk/blob/main/docs/THEMES.md";
 
 /// Largest snapping gap honoured, in DIPs; `snapping.gapPx` is clamped to `0..=` this.
 pub(super) const MAX_SNAP_GAP_DIP: i32 = 64;
@@ -108,6 +109,7 @@ pub(super) fn snapshot_room(
 /// CLI's `auto-cli-…`): the ones a full list gives up, and the page marks them 「自动保存」.
 pub(super) fn is_auto_snapshot(name: &str) -> bool {
     name.starts_with(super::ipc::AUTO_SNAPSHOT_PREFIX)
+        || matches!(name, "before-auto-organize" | "before-layout-studio")
         || [
             pecofence_core::i18n::text("恢复快照前"),
             pecofence_core::i18n::text("删除栅栏前"),
@@ -1187,6 +1189,7 @@ impl App {
             }
             Some("setFence") => self.on_set_fence(&v),
             Some("setFences") => self.on_set_fences(&v),
+            Some("studio") => self.studio_message(&v),
             Some("organize") => {
                 // The Fences page's 「一键整理」: a deterministic run of the ticked steps. It
                 // always takes a `before-auto-organize` snapshot first (run_organize does).
@@ -1202,6 +1205,10 @@ impl App {
                         for s in list {
                             match s.as_str() {
                                 "route_items" => o.route_items = true,
+                                "sort_apps" => {
+                                    o.route_items = true;
+                                    o.apps_only = true;
+                                }
                                 "sort_contents" => o.sort_contents = true,
                                 "fit_dimensions" => o.fit_dimensions = true,
                                 "align_grid" => o.align_grid = true,
@@ -1214,10 +1221,26 @@ impl App {
                     }
                 };
                 let result = self.run_organize(opts);
+                if result.get("error").is_some() {
+                    self.settings_error(&not_done_for_snapshot_limit_text());
+                    return;
+                }
                 let routed = result["routed"].as_u64().unwrap_or(0);
+                let arranged = result["arranged"].as_u64().unwrap_or(0);
+                if opts.route_items {
+                    self.settings_toast(&pecofence_core::i18n::format(
+                        "已归类 {0} 项，调整 {1} 个栅栏。还有 {2} 个应用未匹配。可从快照恢复。",
+                        &[
+                            routed.to_string(),
+                            arranged.to_string(),
+                            result["looseApps"].to_string(),
+                        ],
+                    ));
+                    return;
+                }
                 self.settings_toast(&pecofence_core::i18n::format(
-                    "已整理，移动了 {0} 个项目；可用 Ctrl+Z 撤销",
-                    &[routed.to_string()],
+                    "已归类 {0} 个项目，调整了 {1} 个栅栏。可从快照恢复。",
+                    &[routed.to_string(), arranged.to_string()],
                 ));
             }
             // Usage statistics: a page of the navigation was shown.

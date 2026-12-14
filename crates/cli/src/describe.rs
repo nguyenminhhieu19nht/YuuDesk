@@ -258,7 +258,7 @@ pub const COMMANDS: &[Entry] = &[
     entry!(
         "organize",
         Some("fences.organize"),
-        "Deterministic Auto-Organizer (no AI): --all routes items, sorts, fits, aligns and gathers widgets; --sort-apps only routes. Saves a before-auto-organize snapshot first",
+        "Auto-Organizer saves a before-auto-organize snapshot. --all routes items, sorts, fits, aligns and gathers widgets. --sort-apps rescans the desktop and groups apps and shortcuts only. looseApps counts unmatched app candidates",
         "pecofence-cli organize --all"
     ),
     entry!(

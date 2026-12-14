@@ -1440,11 +1440,6 @@ impl AppState {
         self.config.fence_mut(layout, id)
     }
 
-    /// The item id in the catalog at `path`, if any (used by the auto-organizer).
-    pub fn item_id_at_path(&self, path: &str) -> Option<ItemId> {
-        self.catalog.get(&ItemKey::from_path(path)).copied()
-    }
-
     pub fn inbox_id(&self) -> Option<FenceId> {
         self.fences()
             .iter()
@@ -3099,6 +3094,10 @@ impl AppState {
     }
 
     pub fn move_items(&mut self, items: &[ItemId], to: FenceId) -> usize {
+        self.assign_items(items, to, AssignedBy::User)
+    }
+
+    pub(crate) fn assign_items(&mut self, items: &[ItemId], to: FenceId, by: AssignedBy) -> usize {
         // Portal fences show a folder, not desktop membership: nothing can be moved into them,
         // and their (runtime) items cannot be moved out.
         if self.move_target_folder(to).is_some() {
@@ -3121,7 +3120,7 @@ impl AppState {
             }
             if self
                 .config
-                .assign(self.layout, id, to, AssignedBy::User)
+                .assign(self.layout, id, to, by.clone())
                 .is_some()
             {
                 n += 1;
@@ -5738,6 +5737,72 @@ mod tests {
             size: 0,
             created: 1,
         }
+    }
+
+    #[test]
+    fn organizer_recovers_loose_apps_refines_presets_and_restores_the_snapshot() {
+        let mut state = test_state();
+        let inbox = state.inbox_id().unwrap();
+        let chat = state.new_fence("Trò chuyện", rect(0, 0, 300, 200)).unwrap();
+        let pinned = state.new_fence("Daily", rect(0, 200, 300, 400)).unwrap();
+        let mut entries =
+            ["Discord.exe", "Slack.exe", "Telegram.exe", "Word.pdf"].map(desktop_entry);
+        entries[1].origin = EntryOrigin::PublicDesktop;
+        entries[1].path = PathBuf::from("C:/Users/Public/Desktop/Slack.exe");
+        state.sync_desktop(&entries);
+        let [a, b, c, d] = entries
+            .each_ref()
+            .map(|e| state.live_item_by_path(&e.path).unwrap());
+        state.move_items(&[a, d], inbox);
+        state.move_items(&[c], pinned);
+        let snap = state.save_snapshot("before-auto-organize");
+        assert_eq!(state.organize_entries(&entries, true), (2, 0));
+        for (id, to) in [(a, chat), (b, chat), (c, pinned), (d, inbox)] {
+            assert_eq!(state.config.fence_of_item(0, id), Some(to));
+        }
+        assert_eq!(state.organize_entries(&entries, true), (0, 0));
+        assert!(state.restore_snapshot(snap));
+        assert_eq!(state.config.fence_of_item(0, a), Some(inbox));
+        assert_eq!(state.config.fence_of_item(0, b), Some(state.fences()[0].id));
+    }
+
+    #[test]
+    fn organizer_uses_manual_examples_and_respects_rules_and_locked_destinations() {
+        let mut state = test_state();
+        state.config.rules.keep_updated = false;
+        let daily = state.new_fence("Daily", rect(0, 0, 300, 200)).unwrap();
+        let games = state.new_fence("Games", rect(0, 200, 300, 400)).unwrap();
+        let entries = ["Chrome.exe", "Brave.exe", "Firefox.exe", "Steam.exe"].map(desktop_entry);
+        state.sync_desktop(&entries);
+        let [a, b, c, d] = entries
+            .each_ref()
+            .map(|e| state.live_item_by_path(&e.path).unwrap());
+        state.move_items(&[a, b], daily);
+        state.config.rules.list.insert(
+            0,
+            pecofence_core::rules::Rule::new(
+                "Steam",
+                Target::Fence(games),
+                vec![
+                    Cond::Ext(vec!["exe".into()]),
+                    Cond::ExactName(vec!["Steam.exe".into()]),
+                ],
+            ),
+        );
+        state.fence_mut(games).unwrap().locked = true;
+        assert_eq!(state.organize_entries(&entries, true).0, 1);
+        assert_eq!(state.config.fence_of_item(0, c), Some(daily));
+        assert_eq!(state.config.fence_of_item(0, d), state.inbox_id());
+        state.fence_mut(games).unwrap().locked = false;
+        assert_eq!(state.organize_entries(&entries, true).0, 1);
+        assert!(
+            state
+                .fence(games)
+                .unwrap()
+                .items
+                .iter()
+                .any(|r| r.item_id == d && matches!(r.assigned_by, AssignedBy::Rule(_)))
+        );
     }
 
     /// Feedback #25: `ABC.zip` was opened and listed as `abc.zip`.

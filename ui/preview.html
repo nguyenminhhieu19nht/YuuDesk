@@ -3,111 +3,585 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob:; base-uri 'none'; form-action 'none'">
 <!-- PECOFENCE_LOCALE -->
 <script src="i18n.js"></script>
 <title>YuuDesk 速览</title>
 <style>
   __DESIGN_TOKENS__
-  html, body { height: 100%; overflow: hidden; }
-  :root:not(.shown) body > * { opacity: 0; }
-  .pv { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100%; gap: 10px; padding: 14px; }
-
-  .pv-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
-  .pv-head .name { font: 600 14px/18px var(--font-display); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .pv-head .kind { flex: none; font: 500 11px/14px var(--font-ui); color: var(--text3); }
-  .pv-head .spacer { flex: 1; }
-
-  .stage {
-    display: grid; place-items: center; overflow: hidden; border-radius: var(--radius-card);
-    background: var(--control); border: 1px solid var(--line); min-height: 0;
-  }
-  .stage img { max-width: 100%; max-height: 100%; object-fit: contain; display: block; }
-  .stage pre {
-    margin: 0; width: 100%; height: 100%; overflow: auto; padding: 14px 16px;
-    font: 12.5px/19px var(--font-mono); white-space: pre-wrap; word-break: break-word;
-    color: var(--text); user-select: text;
-  }
-  .stage .plain { width: 100%; height: 100%; overflow: auto; padding: 14px 16px; font: 13px/20px var(--font-ui); color: var(--text); user-select: text; white-space: pre-wrap; }
-  .stage .none { text-align: center; color: var(--text3); font: 13px/20px var(--font-ui); padding: 24px; }
-
-  .meta { display: flex; flex-wrap: wrap; gap: 6px 18px; font: 11.5px/17px var(--font-ui); color: var(--text2); }
-  .meta b { font-weight: 600; color: var(--text3); font-size: 11px; }
-  .pv-foot { display: flex; align-items: center; gap: 8px; }
-  .pv-foot .hint { flex: 1; font: 11px/15px var(--font-ui); color: var(--text3); }
+  html,body { height:100%; overflow:hidden }
+  :root:not(.shown) body { opacity:0 }
+  [hidden] { display:none !important }
+  .pv { display:grid; height:100%; grid-template-rows:auto minmax(0,1fr) auto; gap:10px; padding:12px 14px;
+    background:radial-gradient(ellipse at top left,#759ada21,transparent 62%),var(--sheet); font-size:13px }
+  header,footer,.row,.bar,.tabs,button { display:flex; align-items:center; gap:7px }
+  header,footer,.row { justify-content:space-between; min-width:0 }
+  .identity { flex:1; min-width:0 }
+  #name,#details,#selection { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+  #name { font:600 14px/19px var(--font-display) }
+  small,#details,footer,.note { font:12px/17px var(--font-ui); color:var(--text2) }
+  button,input { font:inherit; color:inherit; min-width:0 }
+  button { justify-content:center; flex:none; cursor:pointer; border:none; border-radius:9px; background:transparent; padding:7px 10px;
+    font:500 12px/18px var(--font-ui); transition:background var(--fast), transform var(--faster) var(--spring) }
+  button:hover { background:var(--control-hover) }
+  button:active { transform:scale(.96) }
+  button:disabled { opacity:.38; pointer-events:none }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:1px }
+  svg { width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linejoin:round; stroke-linecap:round }
+  .bar { gap:1px; padding:2px; border-radius:13px; background:var(--control); border:1px solid var(--line) }
+  .bar button,#close { padding:7px }
+  .primary,.primary:hover { background:var(--accent); color:var(--on-accent); font-weight:600; padding-inline:15px; border-radius:20px }
+  .primary:hover { filter:brightness(1.09) }
+  #close { border-radius:50%; background:var(--control) }
+  #close:hover { background:#d23648; color:white }
+  main { display:flex; gap:12px; min-width:0; min-height:0 }
+  #stage { flex:1; min-width:0; min-height:0; overflow:auto; position:relative; display:flex; background:#05081062;
+    border-radius:16px; box-shadow:inset 0 0 0 1px var(--line); padding:14px; scrollbar-width:thin }
+  .light #stage { background:#8391ac1a }
+  #message { margin:auto; max-width:100%; white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; color:var(--text2) }
+  #message.text { margin:0; color:var(--text); font:13px/20px var(--font-mono) }
+  #frame { flex:none; position:relative; margin:auto; box-shadow:0 6px 24px #0003;
+    background:repeating-conic-gradient(var(--line) 0 25%,transparent 0 50%) 0 0 / 16px 16px }
+  #frame>canvas,#animated { display:block; width:100%; height:100%; object-fit:contain }
+  #mask { position:absolute; inset:0; overflow:hidden; pointer-events:none }
+  #shade { position:absolute; box-shadow:0 0 0 5000px #0407129e }
+  #box { position:absolute; border:1px solid white; cursor:move; touch-action:none; outline:1px solid #0003;
+    background:linear-gradient(to right,transparent calc(100% - 1px),#fff8 0),linear-gradient(to bottom,transparent calc(100% - 1px),#fff8 0); background-size:33.3333% 33.3333% }
+  #box i { position:absolute; width:22px; height:22px; display:grid; place-items:center }
+  #box i:after { content:''; width:11px; height:11px; border-radius:50%; background:white; box-shadow:0 1px 5px #0007 }
+  [data-corner*=n] { top:-11px } [data-corner*=s] { bottom:-11px }
+  [data-corner*=e] { right:-11px } [data-corner*=w] { left:-11px }
+  [data-corner=nw],[data-corner=se] { cursor:nwse-resize }
+  [data-corner=ne],[data-corner=sw] { cursor:nesw-resize }
+  aside { width:252px; display:flex; flex-direction:column; min-height:0; border-radius:17px; background:var(--glass-bg);
+    box-shadow:inset 0 0 0 1px var(--glass-stroke),0 4px 16px #00000008; padding:10px 5px }
+  .tabs { margin:0 5px 5px; background:#74748020; border-radius:11px; padding:3px; gap:2px }
+  .tabs button { flex:1; padding:5px 2px; white-space:nowrap }
+  button[aria-pressed=true] { background:var(--card-solid); box-shadow:0 1px 4px #0002; font-weight:600 }
+  section { padding:0 10px 10px; overflow:auto; scrollbar-width:thin; min-height:0 }
+  h3 { margin:13px 0 8px; font-size:13px; font-weight:600 }
+  #looks,.ratios { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px }
+  #looks button { flex-direction:column; gap:3px; padding:3px; font-size:11px; line-height:15px }
+  #looks canvas { width:100%; height:42px; border-radius:7px; object-fit:cover }
+  #looks [aria-pressed=true] canvas { box-shadow:0 0 0 2px var(--accent) }
+  .ratios button,.action,#transform button { background:var(--control); border:1px solid var(--line) }
+  .ratios button[aria-pressed=true] { border-color:var(--accent) }
+  .ratios button:hover,.action:hover,#transform button:hover { background:var(--control-hover) }
+  #transform button { flex:1 }
+  .action,#save { width:100%; margin-top:14px }
+  label { display:block; margin-top:8px; font-size:12px }
+  output,#selection,input[type=number] { font-variant-numeric:tabular-nums }
+  output { color:var(--text2); font-size:11px }
+  input[type=range] { display:block; width:100%; height:17px; margin:2px 0; appearance:none; background:none; cursor:pointer }
+  input[type=range]::-webkit-slider-runnable-track { height:4px; border-radius:5px; background:linear-gradient(to right,var(--accent) var(--pos),#86869040 var(--pos)) }
+  input[type=range]::-webkit-slider-thumb { appearance:none; margin-top:-5px; width:14px; height:14px; border-radius:50%; background:white; box-shadow:0 1px 4px #0005,0 0 0 1px #0001 }
+  input[type=number] { display:block; width:100%; margin:4px 0; padding:7px; border-radius:8px; border:1px solid var(--stroke); background:var(--control); user-select:text }
+  .note { margin:11px 0 0; overflow-wrap:anywhere }
+  .error { color:var(--error) }
+  #zoom button { padding:3px 9px }
+  #zoom { margin-left:auto }
+  #info { padding:4px }
+  dialog { width:min(385px,92%); border:1px solid var(--stroke); background:var(--card-solid); color:var(--text); padding:18px; border-radius:20px; box-shadow:var(--glass-shadow); overflow-wrap:anywhere }
+  dialog::backdrop { background:#080a1360; backdrop-filter:blur(5px) }
+  dialog h3 { margin:0; font-size:15px }
+  #facts { user-select:text; white-space:pre-wrap }
+  #facts b { color:var(--text2); display:block; font-weight:500; margin-top:10px }
+  @media(max-width:740px){ #open span,.editing #details { display:none } aside { width:218px } .pv { padding:9px } header,main { gap:5px } }
+  @media(max-width:590px){ .editing .identity,#reset,#compare { display:none } .editing header { justify-content:flex-end } #history { margin-right:auto } aside { width:192px } .tabs button { font-size:11px } .tabs { margin-inline:0 } .pv { gap:5px; padding:6px } #looks { grid-template-columns:repeat(2,minmax(0,1fr)) } }
 </style>
 </head>
 <body>
-<div class="pv hub-canvas glass">
-  <header class="pv-head">
-    <span class="kind" id="kind"></span>
-    <span class="name" id="name"></span>
-    <span class="spacer"></span>
-    <button type="button" class="button" id="open" data-i18n="用默认程序打开">用默认程序打开</button>
-    <button type="button" class="icon-btn" id="close" title="Esc" aria-label="close" style="width:30px;height:30px;border:0;border-radius:6px;background:transparent;color:var(--text2);cursor:pointer">
-      <svg class="icon sm" width="16" height="16"><use href="#i-close"/></svg>
-    </button>
+<div class="pv" id="app">
+  <header>
+    <div class="identity"><div id="name" dir="auto"></div><div id="details"></div></div>
+    <div class="bar" id="history" hidden>
+      <button id="undo" title="撤销"><svg viewBox="0 0 24 24"><path d="M9 4 3 10l6 6M3 10h11a7 7 0 0 1 7 7v2"/></svg></button>
+      <button id="redo" title="重做"><svg viewBox="0 0 24 24"><path d="m15 4 6 6-6 6m6-6H10a7 7 0 0 0-7 7v2"/></svg></button>
+      <button id="compare" title="按住查看原图"><svg viewBox="0 0 24 24"><path d="M12 2v20M9 5H3v14h6M15 5h6v14h-6M16 8l2 2m-2 3 2 2"/></svg></button>
+      <button id="reset" title="还原所有编辑"><svg viewBox="0 0 24 24"><path d="M4 4v6h6m-6 0a8.4 8.4 0 1 1 .5 6"/></svg></button>
+    </div>
+    <button id="open" title="用默认程序打开"><svg viewBox="0 0 24 24"><path d="M13 4h7v7m0-7L10 14m-1-9H4v15h15v-5"/></svg><span>用默认程序打开</span></button>
+    <button id="edit" class="primary" hidden><svg viewBox="0 0 24 24"><path d="M3 7h8m4 0h6M3 17h5m4 0h9"/><circle cx="13" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg>编辑</button>
+    <button id="finish" hidden>完成编辑</button>
+    <button id="export" class="primary" hidden><svg viewBox="0 0 24 24"><path d="M12 15V3m-5 5 5-5 5 5M5 11H3v10h18V11h-2"/></svg>导出副本</button>
+    <button id="close" title="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
   </header>
-  <div class="stage" id="stage"></div>
-  <div class="meta" id="meta"></div>
-  <footer class="pv-foot">
-    <span class="hint" data-i18n="再按空格或 Esc 关闭">再按空格或 Esc 关闭</span>
-    <span class="icon" style="color:var(--text3)" id="badge"></span>
+  <main>
+    <div id="stage">
+      <div id="message" role="status"></div>
+      <div id="frame" hidden>
+        <canvas id="view"></canvas><img id="animated" alt="" hidden>
+        <div id="mask" hidden><div id="shade"></div></div>
+        <div id="box" tabindex="0" aria-label="裁剪区域" hidden><i data-corner="nw"></i><i data-corner="ne"></i><i data-corner="sw"></i><i data-corner="se"></i></div>
+      </div>
+    </div>
+    <aside id="tools" hidden>
+      <nav class="tabs">
+        <button data-panel="adjust">调节</button><button data-panel="crop">裁剪</button><button data-panel="output">导出</button>
+      </nav>
+      <section id="adjust">
+        <h3>滤镜</h3><div id="looks"></div>
+        <h3>光效</h3><div id="light"></div>
+        <h3>色彩</h3><div id="color"></div>
+        <button class="action" id="clearTone">重置调节</button>
+      </section>
+      <section id="crop" hidden>
+        <h3>旋转与翻转</h3>
+        <div class="row" id="transform">
+          <button id="left" title="向左旋转"><svg viewBox="0 0 24 24"><path d="M4 3v6h6M4 9a9 9 0 1 1 1 9"/></svg></button>
+          <button id="right" title="向右旋转"><svg viewBox="0 0 24 24"><path d="M20 3v6h-6m6 0a9 9 0 1 0-1 9"/></svg></button>
+          <button id="flipX" title="水平翻转"><svg viewBox="0 0 24 24"><path d="M12 2v20M9 4 2 19h7zM15 4l7 15h-7z"/></svg></button>
+          <button id="flipY" title="垂直翻转"><svg viewBox="0 0 24 24"><path d="M2 12h20M4 9l15-7v7zM4 15l15 7v-7z"/></svg></button>
+        </div>
+        <h3>裁剪比例</h3><div class="ratios" id="ratios"></div>
+        <p class="note">拖动角点裁剪，拖动框内移动。也可以用方向键微调位置。</p>
+        <button class="action" id="uncrop">移除裁剪</button>
+        <button class="action" id="applyCrop">查看裁剪效果</button>
+      </section>
+      <section id="output" hidden>
+        <h3>图片格式</h3>
+        <div class="ratios" id="formats"><button data-format="png">PNG</button><button data-format="jpeg">JPEG</button><button data-format="webp">WebP</button></div>
+        <label id="qualityRow"><span class="row">图片质量<output id="value"></output></span><input type="range" id="quality" min="1" max="100" value="92"></label>
+        <small id="matte" hidden>JPEG 会将透明区域填为白色。</small>
+        <h3>输出尺寸（像素）</h3>
+        <div class="row"><label>宽度<input type="number" min="1" max="16384" id="width"></label>×<label>高度<input type="number" min="1" max="16384" id="height"></label></div>
+        <div class="ratios" id="scales"><button>25%</button><button>50%</button><button>100%</button></div>
+        <p class="note" id="limits">保持比例，最长边 16384 像素，最多 2400 万像素。</p>
+        <p class="note">只保存静态副本，不会更改原文件。</p>
+        <button id="save" class="primary">选择文件夹并保存</button>
+        <p id="status" role="status" class="note"></p>
+      </section>
+    </aside>
+  </main>
+  <footer>
+    <button id="info" title="文件信息"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7v.4"/></svg></button>
+    <span id="selection">再按空格或 Esc 关闭</span>
+    <div id="zoom" class="bar" hidden><button id="minus" title="缩小">−</button><button id="fit" title="适应窗口"></button><button id="plus" title="放大">+</button></div>
   </footer>
 </div>
+<dialog id="metadata"><div class="row"><h3>文件信息</h3><button id="dismiss">关闭</button></div><div id="facts"></div></dialog>
+<dialog id="discard"><h3>放弃未导出的编辑？</h3><p>原文件不会改变。</p><div class="row"><button id="cancel">取消</button><button id="leave" class="action" style="width:auto;margin:0">放弃编辑</button></div></dialog>
 <script>
 (() => {
-  const wv = window.chrome && window.chrome.webview;
-  const send = m => wv && wv.postMessage(m);
-  const t = k => window.PecoFenceI18n ? window.PecoFenceI18n.text(k) : k;
+  'use strict';
   const $ = id => document.getElementById(id);
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const wv = window.chrome?.webview;
+  const {text:t, capture} = window.PecoFenceI18n;
+  capture(document)();
+  for (const button of document.querySelectorAll('button[title]')) button.setAttribute('aria-label',button.title);
+  $('undo').title += '  Ctrl+Z'; $('redo').title += '  Ctrl+Y'; $('export').title = 'Ctrl+S';
+  const send = (type,fields={}) => wv?.postMessage({type, session, ...fields});
+  const clamp = (v,lo,hi) => Math.min(hi,Math.max(lo,v));
+  const pressed = (button,on) => button.setAttribute('aria-pressed',String(on));
+  const setText = (id,value) => $(id).textContent = value;
+  const chunk = 384 * 1024; // one message per acknowledgement; see preview.rs
+  let session, image, received=0, parts=[], original, url, proxy, W, H;
+  let editing=false, panel='adjust', comparing=false, zoom=1, drag=null, pending=false;
+  let state, history=[], cursor=0, saved, initial;
+  let format='png', busy=false, encoded, outputRegion='';
 
   function show(m) {
-    const d = m.data || {};
-    $('name').textContent = d.name || '';
-    $('kind').textContent = d.kindLabel ? t(d.kindLabel) : '';
-    const stage = $('stage');
-    stage.innerHTML = '';
-    if (d.image) {
-      const img = new Image();
-      img.alt = d.name || '';
-      img.src = d.image;
-      stage.append(img);
-    } else if (d.text !== undefined && d.text !== null) {
-      const pre = document.createElement(d.code ? 'pre' : 'div');
-      pre.className = d.code ? '' : 'plain';
-      pre.textContent = d.text;
-      stage.append(pre);
-    } else {
-      const box = document.createElement('div');
-      box.className = 'none';
-      box.textContent = t(d.note || '这种文件没有内置预览，可以用默认程序打开。');
-      stage.append(box);
+    session=m.session;
+    const root=document.documentElement;
+    root.classList.toggle('light',m.light);
+    if (m.accent) {
+      root.style.setProperty('--accent',m.accent);
+      const [r,g,b]=m.accent.slice(1).match(/../g).map(s=>parseInt(s,16));
+      root.style.setProperty('--on-accent',r*.3+g*.59+b*.11>150?'#111':'#fff');
     }
-    const meta = $('meta');
-    meta.innerHTML = (d.meta || []).map(([k, v]) => `<span><b>${esc(t(k))}</b> ${esc(v)}</span>`).join('');
-    $('open').disabled = !d.openable;
+    $('name').title=m.name;
+    setText('name',m.name);
+    $('open').disabled=!m.openable;
+    const meta=m.meta || [];
+    for(const [key,value] of meta) {
+      const label=document.createElement('b'); label.textContent=t(key);
+      $('facts').append(label,document.createTextNode(value));
+    }
+    setText('details',meta.slice(0,3).map(x=>x[1]).join('  ·  '));
+    image=m.image;
+    if(image) {
+      setText('message',t('正在载入图片…'));
+      send('readImage');
+    } else if(m.text!=null) {
+      $('message').classList.add('text'); setText('message',m.text);
+    } else setText('message',t(m.note || '这种文件没有内置预览，可以用默认程序打开。'));
+    requestAnimationFrame(()=>{root.classList.add('shown'); send('drawn')});
   }
 
-  if (wv) wv.addEventListener('message', e => {
-    const m = e.data;
-    if (m.type === 'preview') {
-      document.documentElement.classList.toggle('light', !!m.light);
-      if (m.accent) document.documentElement.style.setProperty('--accent', m.accent);
-      show(m);
-      requestAnimationFrame(() => {
-        document.documentElement.classList.add('shown');
-        send({ type: 'drawn' });
-      });
+  async function readImage(data) {
+    try {
+      if(!data) throw Error();
+      const raw=atob(data), bytes=new Uint8Array(raw.length);
+      for(let i=0;i<raw.length;i++) bytes[i]=raw.charCodeAt(i);
+      parts.push(bytes); received+=bytes.length;
+      if(received<image.size) { send('readImage'); return }
+      original=new Blob(parts,{type:image.mime}); parts=[];
+      url=URL.createObjectURL(original);
+      const probe=$('animated');
+      await new Promise((resolve,reject)=>{probe.onload=resolve;probe.onerror=reject;probe.src=url});
+      W=probe.naturalWidth; H=probe.naturalHeight;
+      if(!W || !H) throw Error();
+      if(W*H>64000000 || Math.max(W,H)>65535) throw RangeError();
+      // Decode one bounded first-frame working bitmap. Keep the compressed source for export.
+      const scale=Math.min(1,2048/Math.max(W,H),Math.sqrt(2400000/(W*H)));
+      proxy=await createImageBitmap(original,{resizeWidth:Math.max(1,Math.round(W*scale)),resizeHeight:Math.max(1,Math.round(H*scale)),resizeQuality:'high'});
+      if(!['image/gif','image/webp','image/png','image/avif'].includes(image.mime) || W*H>8000000) {
+        probe.removeAttribute('src'); URL.revokeObjectURL(url); url=null;
+      }
+      state={turn:0,mirror:false,x:0,y:0,w:W,h:H,ratio:0,...neutral};
+      initial=saved=JSON.stringify(state); history=[initial];
+      $('message').hidden=true;
+      for(const id of ['edit','frame','zoom']) $(id).hidden=false;
+      format=image.mime==='image/jpeg'?'jpeg':image.mime==='image/webp'?'webp':'png';
+      buildLooks(); refresh();
+    } catch(error) {
+      parts=[]; original=null; proxy?.close(); proxy=null;
+      if(url) URL.revokeObjectURL(url);
+      $('animated').removeAttribute('src');
+      $('message').hidden=false;
+      setText('message',error instanceof RangeError?t('图片尺寸过大，请用默认程序打开。'):t('这张图片读不出来'));
+    }
+  }
+
+  // History holds small parameter snapshots only, including crop in oriented source pixels.
+  function commit() {
+    const snapshot=JSON.stringify(state);
+    if(history[cursor]!==snapshot) {
+      history.splice(cursor+1); history.push(snapshot);
+      if(history.length>80) history.shift();
+      cursor=history.length-1;
+    }
+    refresh();
+  }
+  function restore(index) {
+    if(!history[index] || drag) return;
+    cursor=index; state=JSON.parse(history[index]); refresh();
+  }
+  function choose(next) {
+    if(busy || !proxy) return;
+    editing=!!next; panel=next; zoom=1; comparing=false;
+    $('app').classList.toggle('editing',editing);
+    $('edit').hidden=editing; $('open').hidden=editing;
+    for(const id of ['tools','finish','history','export']) $(id).hidden=!editing;
+    for(const btn of document.querySelectorAll('[data-panel]')) {
+      pressed(btn,btn.dataset.panel===panel);
+      $(btn.dataset.panel).hidden=btn.dataset.panel!==panel;
+    }
+    $('plus').disabled=panel==='crop'; refresh();
+  }
+  function refresh() {
+    $('undo').disabled=cursor===0; $('redo').disabled=cursor===history.length-1;
+    $('reset').disabled=history[cursor]===initial;
+    for(const [key] of controls) {
+      $(key).value=state[key]; updateSlider($(key));
+    }
+    presets.forEach(([,values],i)=>pressed($('looks').children[i],controls.every(([key])=>state[key]===(values[key]||0))));
+    ratios.forEach(([r],i)=>pressed($('ratios').children[i],r===state.ratio));
+    if(panel==='output') {
+      setFormat(format);
+      const region=state.w+'x'+state.h;
+      if(outputRegion!==region) { setScale(1); outputRegion=region }
+    }
+    schedule();
+  }
+  const controls=[['exposure',t('曝光')],['contrast',t('对比度')],['highlights',t('高光')],['shadows',t('阴影')],['saturation',t('饱和度')],['warmth',t('色温')]];
+  const neutral=Object.fromEntries(controls.map(([key])=>[key,0]));
+  const presets=[
+    [t('原色'),{}], [t('鲜明'),{saturation:36,contrast:20,shadows:16}],
+    [t('暖阳'),{warmth:40,exposure:8,highlights:-15}], [t('冷调'),{warmth:-38,contrast:12,saturation:-13}],
+    [t('柔和'),{contrast:-18,shadows:18,highlights:-12,saturation:-14}], [t('黑白'),{saturation:-100,contrast:22}]
+  ];
+  function updateSlider(input) {
+    const n=+input.value;
+    input.style.setProperty('--pos',`${(n-input.min)/(input.max-input.min)*100}%`);
+    input.previousElementSibling.lastElementChild.textContent=input.id==='quality'?n+'%':n>0?'+'+n:n;
+  }
+  controls.forEach(([key,name],i)=>{
+    const label=document.createElement('label'), span=document.createElement('span'), input=document.createElement('input');
+    span.className='row'; span.append(name,document.createElement('output'));
+    Object.assign(input,{id:key,type:'range',min:-100,max:100,value:0});
+    input.oninput=()=>{state[key]=+input.value; updateSlider(input); schedule()};
+    input.onchange=commit; input.ondblclick=()=>{state[key]=0; commit()};
+    label.append(span,input); $(i<4?'light':'color').append(label);
+  });
+  function buildLooks() {
+    for(const [name,values] of presets) {
+      const button=document.createElement('button'), tile=document.createElement('canvas');
+      tile.width=136; tile.height=86;
+      const ctx=tile.getContext('2d',{willReadFrequently:true});
+      const scale=Math.max(tile.width/proxy.width,tile.height/proxy.height);
+      const w=proxy.width*scale,h=proxy.height*scale;
+      ctx.drawImage(proxy,(136-w)/2,(86-h)/2,w,h);
+      grade(ctx,{...neutral,...values});
+      button.append(tile,name); button.onclick=()=>{Object.assign(state,neutral,values); commit()};
+      $('looks').append(button);
+    }
+  }
+
+  // Same color pipeline for tiles, live preview and output. Stripe the readback on export
+  // to avoid a second full-size RGBA buffer. Alpha is never changed by color adjustments.
+  function grade(ctx,s) {
+    if(controls.every(([k])=>!s[k])) return;
+    const lut=new Float32Array(256), gain=2**(s.exposure/55), contrast=2**(s.contrast/80);
+    for(let i=0;i<256;i++) {
+      const u=i/255;
+      const lift=(s.shadows*(1-u)**2+s.highlights*u*u)*.84;
+      lut[i]=((i+lift)*gain-127.5)*contrast+127.5;
+    }
+    const sat=1+s.saturation/100, warm=s.warmth*.48;
+    const {width:w,height:h}=ctx.canvas;
+    const step=Math.max(1,Math.floor(512000/w));
+    for(let y=0;y<h;y+=step) {
+      const pixels=ctx.getImageData(0,y,w,Math.min(step,h-y)), a=pixels.data;
+      for(let i=0;i<a.length;i+=4) {
+        const r=lut[a[i]],g=lut[a[i+1]],b=lut[a[i+2]], l=.2126*r+.7152*g+.0722*b;
+        a[i]=l+(r-l)*sat+warm; a[i+1]=l+(g-l)*sat; a[i+2]=l+(b-l)*sat-warm;
+      }
+      ctx.putImageData(pixels,0,y);
+    }
+  }
+  const oriented = s => s.turn%2?[H,W]:[W,H];
+  function draw(canvas,source,s,crop,white=false) {
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});
+    const [w,h]=oriented(s);
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    ctx.save();
+    ctx.scale(canvas.width/crop.w,canvas.height/crop.h);
+    ctx.translate(w/2-crop.x,h/2-crop.y);
+    ctx.scale(s.mirror?-1:1,1); ctx.rotate(s.turn*Math.PI/2);
+    ctx.imageSmoothingQuality='high';
+    ctx.drawImage(source,-W/2,-H/2,W,H); ctx.restore();
+    grade(ctx,s);
+    if(white) {
+      ctx.save(); ctx.globalCompositeOperation='destination-over'; ctx.fillStyle='white';
+      ctx.fillRect(0,0,canvas.width,canvas.height); ctx.restore();
+    }
+  }
+  function schedule() {
+    if(!proxy || pending) return;
+    pending=true;
+    requestAnimationFrame(()=>{pending=false; render()});
+  }
+  new ResizeObserver(schedule).observe($('stage'));
+  function render() {
+    const s=comparing?JSON.parse(initial):state, [w,h]=oriented(s);
+    const cropping=panel==='crop' && !comparing;
+    const region=cropping?{x:0,y:0,w,h}:s;
+    const stage=$('stage'), frame=$('frame'), canvas=$('view');
+    const fit=Math.min((stage.clientWidth-28)/region.w,(stage.clientHeight-28)/region.h,1);
+    const scale=Math.max(.0001,fit)*zoom;
+    const cw=Math.max(1,Math.round(region.w*scale)), ch=Math.max(1,Math.round(region.h*scale));
+    frame.style.width=cw+'px'; frame.style.height=ch+'px';
+    const animate=!editing && url && history[cursor]===initial;
+    $('animated').hidden=!animate; canvas.hidden=!!animate;
+    if(!animate) {
+      const dpr=Math.min(devicePixelRatio,Math.sqrt(2400000/(cw*ch)),4096/Math.max(cw,ch));
+      canvas.width=Math.max(1,Math.round(cw*dpr)); canvas.height=Math.max(1,Math.round(ch*dpr));
+      draw(canvas,proxy,s,region);
+    }
+    $('box').hidden=$('mask').hidden=!cropping;
+    if(cropping) placeCrop();
+    setText('fit',Math.round(scale*1000)/10+'%');
+    $('minus').disabled=zoom<=1; $('plus').disabled=cropping || zoom>=8;
+    selection(s);
+  }
+  function selection(s) {
+    setText('selection',comparing?t('原图'):s.w+' × '+s.h+' px'+(history[cursor]!==saved?'  ·  '+t('尚未导出'):''));
+  }
+
+  function placeCrop() {
+    const [w,h]=oriented(state);
+    const rect={left:state.x/w*100+'%',top:state.y/h*100+'%',width:state.w/w*100+'%',height:state.h/h*100+'%'};
+    for(const id of ['shade','box']) Object.assign($(id).style,rect);
+    selection(state);
+  }
+  const ratios=[[0,t('自由')],[1,'1:1'],[4/3,'4:3'],[3/4,'3:4'],[16/9,'16:9'],[9/16,'9:16'],[3/2,'3:2'],[2/3,'2:3'],[4/5,'4:5'],[5/4,'5:4']];
+  for(const [ratio,name] of ratios) {
+    const button=document.createElement('button'); button.textContent=name;
+    button.onclick=()=>{
+      state.ratio=ratio;
+      if(ratio) {
+        const [w,h]=oriented(state);
+        state.w=Math.max(1,Math.round(Math.min(w,h*ratio)));
+        state.h=Math.max(1,Math.round(Math.min(h,w/ratio)));
+        state.x=Math.floor((w-state.w)/2); state.y=Math.floor((h-state.h)/2);
+      }
+      commit();
+    };
+    $('ratios').append(button);
+  }
+  function moveCrop(x,y) {
+    const [w,h]=oriented(state);
+    state.x=clamp(x,0,w-state.w); state.y=clamp(y,0,h-state.h);
+  }
+  $('box').onpointerdown=e=>{
+    if(e.button!==0 || drag) return;
+    drag={...state,corner:e.target.dataset.corner,px:e.clientX,py:e.clientY,id:e.pointerId};
+    $('box').setPointerCapture(e.pointerId);
+  };
+  $('box').onpointermove=e=>{
+    if(!drag || e.pointerId!==drag.id) return;
+    const [w,h]=oriented(state);
+    const dx=Math.round((e.clientX-drag.px)*w/$('frame').clientWidth),dy=Math.round((e.clientY-drag.py)*h/$('frame').clientHeight);
+    if(!drag.corner) moveCrop(drag.x+dx,drag.y+dy);
+    else {
+      const west=drag.corner.includes('w'),north=drag.corner.includes('n');
+      const ax=west?drag.x+drag.w:drag.x,ay=north?drag.y+drag.h:drag.y;
+      const maxW=west?ax:w-ax,maxH=north?ay:h-ay;
+      let rw=clamp(drag.w+(west?-dx:dx),1,maxW),rh=clamp(drag.h+(north?-dy:dy),1,maxH);
+      if(state.ratio) {
+        const r=state.ratio;
+        rw=Math.min(maxW,maxH*r,Math.abs(dx)>Math.abs(dy)*r?rw:rh*r);
+        rh=rw/r;
+      }
+      state.w=Math.max(1,Math.round(rw)); state.h=Math.max(1,Math.round(rh));
+      state.x=west?ax-state.w:ax; state.y=north?ay-state.h:ay;
+    }
+    placeCrop();
+  };
+  $('box').onlostpointercapture=e=>{if(drag?.id===e.pointerId) { drag=null; commit() }};
+  $('box').onkeydown=e=>{
+    const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
+    if(!delta || drag) return;
+    e.preventDefault(); const step=e.shiftKey?10:1;
+    moveCrop(state.x+delta[0]*step,state.y+delta[1]*step); commit();
+  };
+  function rotate(direction) {
+    const [w,h]=oriented(state), {x,y,w:rw,h:rh,ratio}=state;
+    state.x=direction===1?h-y-rh:y; state.y=direction===1?x:w-x-rw;
+    state.w=rh; state.h=rw; state.ratio=ratio?1/ratio:0;
+    state.turn=(state.turn+(state.mirror?-direction:direction)+4)%4; commit();
+  }
+  function flip(vertical) {
+    const [w,h]=oriented(state);
+    state.mirror=!state.mirror;
+    if(vertical) { state.y=h-state.y-state.h; state.turn=(state.turn+2)%4 }
+    else state.x=w-state.x-state.w;
+    commit();
+  }
+  $('left').onclick=()=>rotate(-1); $('right').onclick=()=>rotate(1);
+  $('flipX').onclick=()=>flip(false); $('flipY').onclick=()=>flip(true);
+  $('uncrop').onclick=()=>{
+    const [w,h]=oriented(state); Object.assign(state,{x:0,y:0,w,h,ratio:0}); commit();
+  };
+  $('applyCrop').onclick=()=>choose('adjust');
+
+  function setFormat(next) {
+    format=next;
+    for(const btn of $('formats').children) pressed(btn,btn.dataset.format===format);
+    $('qualityRow').hidden=format==='png'; $('matte').hidden=format!=='jpeg';
+    updateSlider($('quality')); validate();
+  }
+  for(const btn of $('formats').children) btn.onclick=()=>setFormat(btn.dataset.format);
+  $('quality').oninput=()=>updateSlider($('quality'));
+  // WebP's maximum encodable edge is one pixel smaller than the editor's general limit.
+  const maxEdge=()=>format==='webp'?16383:16384;
+  const maxScale=()=>Math.min(maxEdge()/Math.max(state.w,state.h),Math.sqrt(24000000/(state.w*state.h)));
+  function setScale(factor) {
+    const scale=Math.min(factor,maxScale());
+    $('width').value=Math.max(1,Math.floor(state.w*scale));
+    $('height').value=Math.max(1,Math.floor(state.h*scale));
+    validate();
+  }
+  function validate() {
+    const w=+$('width').value,h=+$('height').value;
+    const edge=maxEdge();
+    $('height').max=$('width').max=edge;
+    $('limits').textContent=t('保持比例，最长边 16384 像素，最多 2400 万像素。').replace(/16[.,]?384/,edge.toLocaleString(document.documentElement.lang));
+    const valid=Number.isInteger(w) && Number.isInteger(h) && w>0 && h>0 && w<=edge && h<=edge && w*h<=24000000;
+    $('limits').classList.toggle('error',!valid); $('save').disabled=!valid; setText('status','');
+    return valid;
+  }
+  $('width').oninput=()=>{ $('height').value=Math.max(1,Math.round(+$('width').value*state.h/state.w)); validate() };
+  $('height').oninput=()=>{ $('width').value=Math.max(1,Math.round(+$('height').value*state.w/state.h)); validate() };
+  for(const button of $('scales').children) button.onclick=()=>setScale(parseInt(button.textContent)/100);
+
+  function finishExport(text,error=false) {
+    busy=false; encoded=null; $('app').inert=false;
+    $('status').classList.toggle('error',error); setText('status',text);
+    $('status').scrollIntoView({block:'nearest'});
+  }
+  function failed() {
+    send('abortExport'); finishExport(t('无法保存副本，请尝试缩小尺寸或选择其他文件夹。'),true);
+  }
+  function sendChunk(offset) {
+    if(!busy || !encoded) return;
+    const reader=new FileReader();
+    reader.onload=()=>{
+      const data=reader.result.split(',')[1];
+      send('export',{offset,size:encoded.size,mime:encoded.type,data});
+    };
+    reader.onerror=failed;
+    reader.readAsDataURL(encoded.slice(offset,offset+chunk));
+  }
+  $('save').onclick=async()=>{
+    if(busy || !validate()) return;
+    busy=true; $('app').inert=true; $('status').classList.remove('error');
+    setText('status',t('正在生成副本…')); $('status').scrollIntoView({block:'nearest'});
+    const canvas=document.createElement('canvas');
+    let source;
+    try {
+      const mime='image/'+format;
+      canvas.width=+$('width').value; canvas.height=+$('height').value;
+      // Re-decode from the original, not the proxy. Request only the resolution necessary
+      // for the chosen scale and release the decoded bitmap before the encoder runs.
+      const scale=Math.min(1,Math.max(canvas.width/state.w,canvas.height/state.h));
+      source=await createImageBitmap(original,{resizeWidth:Math.ceil(W*scale),resizeHeight:Math.ceil(H*scale),resizeQuality:'high'});
+      draw(canvas,source,state,state,format==='jpeg'); source.close(); source=null;
+      encoded=await new Promise(resolve=>canvas.toBlob(resolve,mime,+$('quality').value/100));
+      if(!encoded || encoded.type!==mime || !encoded.size || encoded.size>64*1024*1024 || !wv) throw Error();
+      sendChunk(0);
+    } catch { failed() }
+    finally { source?.close(); canvas.width=canvas.height=0 }
+  };
+
+  for(const button of document.querySelectorAll('[data-panel]')) button.onclick=()=>choose(button.dataset.panel);
+  $('edit').onclick=()=>choose('adjust'); $('finish').onclick=()=>choose(null);
+  $('export').onclick=()=>choose('output');
+  $('clearTone').onclick=()=>{Object.assign(state,neutral);commit()};
+  $('reset').onclick=()=>{state=JSON.parse(initial);commit()};
+  $('undo').onclick=()=>restore(cursor-1); $('redo').onclick=()=>restore(cursor+1);
+  function compare(on) { comparing=on; schedule() }
+  $('compare').onpointerdown=e=>{ $('compare').setPointerCapture(e.pointerId); compare(true) };
+  $('compare').onlostpointercapture=()=>compare(false);
+  $('compare').onkeydown=e=>{ if(e.key===' ') compare(true) };
+  $('compare').onkeyup=()=>compare(false);
+  addEventListener('blur',()=>compare(false));
+  $('minus').onclick=()=>{zoom=Math.max(1,zoom/2);schedule()};
+  $('plus').onclick=()=>{zoom=Math.min(8,zoom*2);schedule()};
+  $('fit').onclick=()=>{zoom=1;schedule()};
+  $('info').onclick=()=>$('metadata').showModal(); $('dismiss').onclick=()=>$('metadata').close();
+  function leave(type) {
+    if(busy) return;
+    if(proxy && history[cursor]!==saved) {
+      $('leave').onclick=()=>send(type); $('discard').showModal();
+    } else send(type);
+  }
+  $('cancel').onclick=()=>$('discard').close();
+  $('close').onclick=()=>leave('close'); $('open').onclick=()=>leave('open');
+  addEventListener('keydown',e=>{
+    if(busy || $('metadata').open || $('discard').open || drag) return;
+    if(e.key==='Escape') { e.preventDefault(); if(editing) choose(null); else leave('close'); return }
+    if(e.target.matches('input[type=number]')) return;
+    if(e.key===' ' && !editing && !e.target.matches('button,input')) { e.preventDefault();leave('close') }
+    if(!proxy || !e.ctrlKey) return;
+    const key=e.key.toLowerCase();
+    if(key==='s') { e.preventDefault();choose('output') }
+    if(editing && (key==='z' || key==='y')) { e.preventDefault();restore(cursor+(key==='y'||e.shiftKey?1:-1)) }
+  });
+  // WebView2's native picker is the sole export destination. No navigation or downloads.
+  for(const event of ['dragover','drop']) addEventListener(event,e=>e.preventDefault());
+  wv?.addEventListener('message',({data:m})=>{
+    if(m.type==='preview') show(m);
+    if(m.type==='imageChunk') readImage(m.data);
+    if(m.type==='exportNext') sendChunk(m.offset);
+    if(m.type==='exportResult') {
+      if(m.status==='saved') { saved=history[cursor]; selection(state); finishExport(t('已保存副本：')+m.name) }
+      else if(m.status==='cancelled') finishExport(t('已取消导出'));
+      else failed();
     }
   });
-
-  $('close').onclick = () => send({ type: 'close' });
-  $('open').onclick = () => send({ type: 'open' });
-  addEventListener('keydown', e => {
-    if (e.key === 'Escape' || e.key === ' ') { e.preventDefault(); send({ type: 'close' }); }
-  });
-  send({ type: 'ready' });
+  send('ready');
 })();
 </script>
 </body>

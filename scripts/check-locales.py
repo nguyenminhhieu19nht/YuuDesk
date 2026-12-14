@@ -46,6 +46,13 @@ def source_keys():
     html = (ROOT / "ui/settings.html").read_text(encoding="utf-8")
     static = StaticMessages()
     static.feed(html)
+    for name in ('hub', 'preview'):
+        page = (ROOT / f'ui/{name}.html').read_text(encoding='utf-8')
+        static.feed(page)
+        for key in re.findall(r"\b(?:t|tf)\(\s*'([^']+)'", page):
+            if CJK.search(key):
+                static.keys.add(key)
+    html += (ROOT / "ui/studio.js").read_text(encoding="utf-8")
     keys = static.keys
     for match in re.finditer(r"\b(?:t|tf)\(\s*(" + LITERAL + ")", html):
         keys.add(ast.literal_eval(match[1]))

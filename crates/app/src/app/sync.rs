@@ -1207,13 +1207,22 @@ impl App {
         &mut self,
         reason: &'static str,
     ) -> crate::state::SyncReport {
+        self.sync_with_listing(reason).0
+    }
+
+    /// The organizer needs exactly the entries reconciled by this pass, including any
+    /// shortcuts that arrived before their watcher events. Never enumerate a second time.
+    pub(super) fn sync_with_listing(
+        &mut self,
+        reason: &'static str,
+    ) -> (crate::state::SyncReport, Vec<shell::DesktopEntry>) {
         // A start that waits for its reads files the desktop itself when they are in.
         if reason != "startup" && self.start_waits_for_reads() {
             tracing::debug!(
                 reason,
                 "desktop sync left to the start, which waits for its reads"
             );
-            return crate::state::SyncReport::default();
+            return Default::default();
         }
         // Listed off this thread for a batch of changes (`on_fs_batch`) and at the start
         // (`StartRead`); every other sync reads the folders here, and a listing that waits for
@@ -1236,7 +1245,7 @@ impl App {
                 }
             }
             self.desktop_unavailable = true;
-            return crate::state::SyncReport::default();
+            return Default::default();
         }
         if self.desktop_unavailable {
             tracing::info!(reason, "desktop folder is back");
@@ -1290,7 +1299,7 @@ impl App {
             sync_ms = synced.as_secs_f32() * 1000.0,
             "desktop synced"
         );
-        report
+        (report, entries)
     }
 
     /// New shortcuts whose target is not read yet stay out of this pass: the rules ask for the

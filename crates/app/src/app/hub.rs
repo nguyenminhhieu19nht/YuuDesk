@@ -13,14 +13,16 @@
 
 use super::*;
 use crate::settings_host::{HostKind, SettingsHost};
-use pecofence_core::model::ThemeSetting;
+use pecofence_core::{Config, Fence, Settings, Snapshot, i18n};
 use pecofence_platform::HWND;
+use serde_json::{Value, json};
+use uuid::Uuid;
 
 /// The Hub's window, while it is open.
 pub(super) struct Hub {
     pub(super) host: SettingsHost,
-    /// The private box the Hub's row has chosen; kept while the window is open.
-    pub(super) vault: Option<FenceId>,
+    /// Opaque, window-local handles. Never recycle a handle after a layout change.
+    boxes: RefCell<Vec<FenceId>>,
 }
 
 impl Hub {
@@ -29,13 +31,74 @@ impl Hub {
     }
 }
 
-/// Where the Hub's `<select>` for the private box points: the fences that are private boxes.
-fn vault_json(f: &pecofence_core::Fence) -> serde_json::Value {
-    serde_json::json!({
-        "id": f.id,
-        "title": f.title,
-        "vault": f.private_box.as_ref().map(|v| serde_json::json!({ "locked": v.locked })),
-    })
+/// Project the public directory separately from anonymous lock controls. Neither an open
+/// box nor a locked one contributes to search, counts or the list of fence options.
+fn directory(
+    fences: &[Fence],
+    handles: &mut Vec<FenceId>,
+    count: impl Fn(&Fence) -> usize,
+) -> (Vec<Value>, Vec<Value>) {
+    let mut public = Vec::new();
+    let mut boxes = Vec::new();
+    for f in fences {
+        if let Some(vault) = &f.private_box {
+            let slot = handles
+                .iter()
+                .position(|id| *id == f.id)
+                .unwrap_or_else(|| {
+                    handles.push(f.id);
+                    handles.len() - 1
+                });
+            boxes.push(json!({ "slot": slot, "locked": vault.locked }));
+            continue;
+        }
+        let kind = if f.is_loose_area() {
+            "loose"
+        } else if f.tool.is_some() {
+            "tool"
+        } else if f.smart.is_some() {
+            "smart"
+        } else if f.kind == FenceKind::FolderPortal {
+            "portal"
+        } else {
+            "group"
+        };
+        public.push(json!({
+            "id": f.id, "title": f.title, "kind": kind,
+            "count": f.holds_items().then(|| count(f)),
+        }));
+    }
+    (public, boxes)
+}
+
+/// Only the newest layout can be restored here. Never replace a current vault (even one
+/// on another monitor layout) or bring back vaults, imported texts or script fences.
+fn quick_restore(config: &Config) -> Option<&Snapshot> {
+    let latest = config.snapshots.last()?;
+    if latest.layouts.is_empty()
+        || !latest.notes.is_empty()
+        || !latest.scripts.is_empty()
+        || config
+            .layouts
+            .iter()
+            .chain(&latest.layouts)
+            .flat_map(|l| &l.fences)
+            .any(|f| f.private_box.is_some())
+        || latest
+            .layouts
+            .iter()
+            .flat_map(|l| &l.fences)
+            .any(|f| f.tool == Some(pecofence_core::model::FenceTool::Script))
+        || config
+            .snapshots
+            .iter()
+            .filter(|s| s.id == latest.id)
+            .count()
+            != 1
+    {
+        return None;
+    }
+    Some(latest)
 }
 
 impl App {
@@ -83,6 +146,7 @@ impl App {
             }
             window::show_normal(hub.hwnd());
             window::claim_foreground(hub.hwnd());
+            self.push_hub_state();
             tracing::info!("hub: the open window is asked to the front");
             return;
         }
@@ -103,7 +167,10 @@ impl App {
                 host.show_frame();
                 self.own_window_opened();
                 tracing::info!("hub: the window is open");
-                self.hub = Some(Hub { host, vault: None });
+                self.hub = Some(Hub {
+                    host,
+                    boxes: RefCell::default(),
+                });
                 self.load_hosts();
             }
             Err(e) => {
@@ -129,38 +196,39 @@ impl App {
         }
     }
 
-    /// What the Hub's page draws from: every switch it owns, the shortcut, the private boxes
-    /// and where the window is.
-    pub(super) fn hub_state_json(&self) -> String {
-        let fences: Vec<serde_json::Value> = self.state.fences().iter().map(vault_json).collect();
-        let shortcut = self
-            .hub_hotkey
-            .or_else(|| self.state.config.settings.hub.chosen_hotkey())
-            .map(super::peek::hotkey_label);
+    /// The Hub is not the Settings page. Do not forward rule targets, paths, snapshot
+    /// names, tool data or arbitrary Settings fields to the WebView.
+    fn hub_state_json(&self, hub: &Hub) -> String {
+        let config = &self.state.config;
+        let (fences, boxes) = directory(self.state.fences(), &mut hub.boxes.borrow_mut(), |f| {
+            self.state.own_item_count(f)
+        });
+        let latest = quick_restore(config).map(|s| json!({ "id": s.id, "ts": s.ts }));
+        let shortcut = self.hub_hotkey.map(super::peek::hotkey_label);
         let [r, g, b] = self.ctx.theme.borrow().accent_rgb8();
         let accent = format!("#{r:02X}{g:02X}{b:02X}");
         serde_json::json!({
             "type": "state",
-            "settings": self.state.config.settings,
-            // The rules' master switch lives beside the settings (`Config::rules`), and the
-            // page reads it at the same path the other switches use.
-            "rules": self.state.config.rules,
+            "settings": hub_controls(&config.settings),
+            "rules": {"keepUpdated": config.rules.keep_updated},
             "themeMode": if self.theme_mode == ThemeMode::Dark { "dark" } else { "light" },
             "accent": accent,
             "fences": fences,
+            "boxes": boxes,
+            "snapshotCount": config.snapshots.len(),
+            "latest": latest,
             "shortcut": shortcut,
-            "desktopShortcut": self.state.config.settings.hub.desktop_shortcut,
-            "where": pecofence_core::i18n::text("设置在桌面右侧"),
+            "desktopShortcut": config.settings.hub.desktop_shortcut,
         })
         .to_string()
     }
 
     /// Sends the Hub's page its state, if the window is open and ready.
     pub(super) fn push_hub_state(&self) {
-        if let Some(hub) = &self.hub {
-            if hub.host.ready {
-                hub.host.post_json(&self.hub_state_json());
-            }
+        if let Some(hub) = &self.hub
+            && hub.host.ready
+        {
+            hub.host.post_json(&self.hub_state_json(hub));
         }
     }
 
@@ -179,11 +247,10 @@ impl App {
                 hub.host.ready = true;
                 let ms = first.then(|| hub.host.opened.elapsed().as_millis() as u64);
                 tracing::info!(ms, "hub: page ready");
-                let state = self.hub_state_json();
-                if let Some(hub) = &self.hub {
-                    hub.host.post_json(&state);
-                }
+                self.push_hub_state();
             }
+            Some("refresh") => self.push_hub_state(),
+            Some("close") => self.close_hub("its page"),
             Some("drawn") => {
                 if let Some(hub) = self.hub.as_mut().filter(|h| !h.host.drawn) {
                     hub.host.drawn = true;
@@ -204,6 +271,25 @@ impl App {
                 self.hub_value(feature, value);
             }
             Some("action") => match v.get("name").and_then(|n| n.as_str()) {
+                Some("fenceOptions") => {
+                    if let Some(id) = message_id(&v)
+                        && self
+                            .state
+                            .fence(id)
+                            .is_some_and(|f| f.private_box.is_none())
+                    {
+                        self.close_hub("fence options");
+                        self.open_fence_options(id);
+                    } else {
+                        self.push_hub_state();
+                    }
+                }
+                Some("saveSnapshot") => self.hub_snapshot(None),
+                Some("restoreSnapshot") => {
+                    if let Some(id) = message_id(&v) {
+                        self.hub_snapshot(Some(id));
+                    }
+                }
                 Some("desktopShortcut") => self.hub_pin_shortcut(),
                 Some("openSettings") => {
                     self.close_hub("settings");
@@ -214,6 +300,14 @@ impl App {
                     self.toggle_peek();
                 }
                 Some("oneClickOrganize") => {
+                    // Rules can refile even existing members. Do not pull items out of a box.
+                    if self.state.fences().iter().any(|f| f.private_box.is_some()) {
+                        self.hub_toast(
+                            i18n::text("当前布局有私人保险箱，快捷面板未应用整理规则。"),
+                            true,
+                        );
+                        return;
+                    }
                     let (moved, _step) = self.apply_rules_now();
                     let text = if moved == 0 {
                         pecofence_core::i18n::text("没有需要整理的项目，图标都已按规则放好。")
@@ -225,26 +319,32 @@ impl App {
                         )
                     };
                     self.hub_toast(&text, false);
+                    self.push_hub_state();
                 }
-                Some("autoOrganizeEverything") => {
-                    let result = self
-                        .run_organize(pecofence_core::auto_organize::OrganizeOptions::everything());
-                    let routed = result["routed"].as_u64().unwrap_or(0);
-                    let text = pecofence_core::i18n::format(
-                        "已整理整个桌面，移动了 {0} 个项目；可用 Ctrl+Z 撤销",
-                        &[routed.to_string()],
-                    );
-                    self.hub_toast(&text, false);
-                }
-                Some("autoSortApps") => {
-                    let result = self
-                        .run_organize(pecofence_core::auto_organize::OrganizeOptions::sort_apps());
-                    let routed = result["routed"].as_u64().unwrap_or(0);
-                    let text = pecofence_core::i18n::format(
-                        "已把 {0} 个应用归入合适的栅栏；可用 Ctrl+Z 撤销",
-                        &[routed.to_string()],
-                    );
-                    self.hub_toast(&text, false);
+                Some(action @ ("autoOrganizeEverything" | "autoSortApps")) => {
+                    use pecofence_core::auto_organize::OrganizeOptions;
+                    let options = if action == "autoSortApps" {
+                        OrganizeOptions::sort_apps()
+                    } else {
+                        OrganizeOptions::everything()
+                    };
+                    let result = self.run_organize(options);
+                    if result.get("error").is_some() {
+                        self.hub_toast(
+                            i18n::text("无法保存快照，未整理桌面。请检查布局与备份。"),
+                            true,
+                        );
+                    } else {
+                        let routed = result["routed"].as_u64().unwrap_or(0);
+                        self.hub_toast(
+                            &i18n::format(
+                                "已归类 {0} 项，调整 {1} 个栅栏。还有 {2} 个应用未匹配。可从快照恢复。",
+                                &[routed.to_string(), result["arranged"].to_string(), result["looseApps"].to_string()],
+                            ),
+                            false,
+                        );
+                    }
+                    self.push_hub_state();
                 }
                 Some("folderPortal") => {
                     if let Some((x, y)) = self.hub_centre() {
@@ -287,10 +387,17 @@ impl App {
                     self.open_settings_page("general", None);
                 }
                 Some("vaultToggle") => {
-                    if let Some(fence) = self.hub_vault_fence() {
+                    let slot = v["slot"].as_u64().and_then(|n| usize::try_from(n).ok());
+                    let selected = slot.and_then(|i| hub.boxes.borrow().get(i).copied());
+                    if let Some(fence) = selected
+                        && let Some(vault) =
+                            self.state.fence(fence).and_then(|f| f.private_box.as_ref())
+                        && Some(vault.locked) == v["locked"].as_bool()
+                    {
                         self.vault_toggle(fence, "hub");
                     } else {
-                        self.hub_toast(pecofence_core::i18n::text("先选一个保险箱"), false);
+                        self.push_hub_state();
+                        self.hub_toast(i18n::text("先选一个保险箱"), false);
                     }
                 }
                 Some("close") => {
@@ -299,16 +406,6 @@ impl App {
                 Some("pageError") => super::settings::log_page_error(&v),
                 _ => {}
             },
-            Some("vaultPick") => {
-                let fence = v
-                    .get("fence")
-                    .and_then(|f| f.as_str())
-                    .and_then(|f| uuid::Uuid::parse_str(f).ok());
-                if let Some(hub) = self.hub.as_mut() {
-                    hub.vault = fence;
-                }
-                self.push_hub_state();
-            }
             _ => {}
         }
     }
@@ -320,8 +417,41 @@ impl App {
         Some(((r.left + r.right) / 2, (r.top + r.bottom) / 2))
     }
 
-    fn hub_vault_fence(&self) -> Option<FenceId> {
-        self.hub.as_ref().and_then(|h| h.vault)
+    fn hub_snapshot(&mut self, restore: Option<Uuid>) {
+        let config = &self.state.config;
+        let previous = config.snapshots.last().map(|s| s.id);
+        if self.state.locked_config.is_some()
+            || self.state.saves_held
+            || self.fileops_running != 0
+            || restore.is_some_and(|id| quick_restore(config).map(|s| s.id) != Some(id))
+        {
+            self.hub_toast(
+                i18n::text("布局或快照已变更，或正在忙。请刷新后重试。"),
+                true,
+            );
+        } else {
+            // Construct the message here, never proxy web input. Settings handles snapshot
+            // limits, the protected backup, migrations, re-layout and scheduling the save.
+            let request = match restore {
+                Some(id) => json!({"type":"action", "name":"restoreSnapshot", "id":id}),
+                None => json!({"type":"action", "name":"saveSnapshot"}),
+            };
+            self.on_settings_message(&request.to_string());
+            if previous == self.state.config.snapshots.last().map(|s| s.id) {
+                self.hub_toast(
+                    &i18n::format(
+                        "请删除不需要的快照：快照已达上限（{0} 个），未保存新快照。",
+                        &[pecofence_core::MAX_SNAPSHOTS.to_string()],
+                    ),
+                    true,
+                );
+            } else if restore.is_some() {
+                self.hub_toast(i18n::text("已恢复快照"), false);
+            } else {
+                self.hub_toast(i18n::text("已保存快照"), false);
+            }
+        }
+        self.push_hub_state();
     }
 
     fn hub_toast(&self, text: &str, error: bool) {
@@ -341,19 +471,15 @@ impl App {
             self.queue.push(Command::RulesKeepUpdated(on));
             return;
         }
-        let before = self.state.config.settings.clone();
-        let mut settings = before.clone();
-        let on = !hub_bool(&settings, feature);
-        let changed = hub_set_bool(&mut settings, feature, on);
-        if !changed {
-            tracing::warn!(feature, "hub: a switch the app does not know");
+        let mut settings = self.state.config.settings.clone();
+        if !flip_control(&mut settings, feature) {
             return;
         }
+        let before = hub_controls(&self.state.config.settings);
         self.apply_settings(settings, "hub");
-        let applied = self.state.config.settings.clone();
         // The Hub's page draws its state again: a switch that the app refused (autostart, an
         // Explorer icon state) goes back to the value the file holds.
-        if applied == before {
+        if hub_controls(&self.state.config.settings) == before {
             self.hub_toast(
                 pecofence_core::i18n::text("这一项没能改变，原因在“设置”里有说明。"),
                 true,
@@ -371,7 +497,9 @@ impl App {
         let theme = match value {
             "light" => ThemeSetting::Light,
             "dark" => ThemeSetting::Dark,
-            _ => ThemeSetting::FollowWindowsMode,
+            "followWindowsMode" => ThemeSetting::FollowWindowsMode,
+            "followAppMode" => ThemeSetting::FollowAppMode,
+            _ => return,
         };
         let mut settings = self.state.config.settings.clone();
         if settings.theme == theme {
@@ -431,49 +559,37 @@ impl App {
     }
 }
 
-/// The `Settings` value a switch of the Hub shows; paths that are commands are left out.
-fn hub_bool(settings: &pecofence_core::Settings, path: &str) -> bool {
-    let mut at = serde_json::to_value(settings).unwrap_or_default();
-    for part in path.split('.') {
-        let Some(next) = at.get(part) else {
-            return false;
-        };
-        at = next.clone();
-    }
-    at.as_bool().unwrap_or(false)
+fn message_id(v: &Value) -> Option<Uuid> {
+    v["id"].as_str()?.parse().ok()
 }
 
-/// Writes one switch into `Settings`; false for a path that is no switch (an action).
-fn hub_set_bool(settings: &mut pecofence_core::Settings, path: &str, on: bool) -> bool {
-    let mut root = match serde_json::to_value(&*settings) {
-        Ok(v) => v,
-        Err(_) => return false,
+fn hub_controls(s: &Settings) -> Value {
+    json!({
+        "theme": s.theme, "autostart": s.autostart, "quickHide": { "enabled": s.quick_hide.enabled },
+        "inboxFence": s.inbox_fence, "rollUp": { "hoverPeek": s.roll_up.hover_peek },
+        "spacePreview": s.space_preview, "autoSaveLayout": s.auto_save_layout,
+        "tools": { "enabled": s.tools.enabled, "dialogJump": s.tools.dialog_jump },
+        "perDesktopFences": s.per_desktop_fences, "iconTint": s.icon_tint,
+    })
+}
+
+/// Only these switches can be changed here, never arbitrary boolean Settings paths.
+fn flip_control(s: &mut Settings, path: &str) -> bool {
+    let slot = match path {
+        "autostart" => &mut s.autostart,
+        "quickHide.enabled" => &mut s.quick_hide.enabled,
+        "inboxFence" => &mut s.inbox_fence,
+        "rollUp.hoverPeek" => &mut s.roll_up.hover_peek,
+        "spacePreview" => &mut s.space_preview,
+        "autoSaveLayout" => &mut s.auto_save_layout,
+        "tools.enabled" => &mut s.tools.enabled,
+        "tools.dialogJump" => &mut s.tools.dialog_jump,
+        "perDesktopFences" => &mut s.per_desktop_fences,
+        "iconTint" => &mut s.icon_tint,
+        _ => return false,
     };
-    let parts: Vec<&str> = path.split('.').collect();
-    let Some((last, above)) = parts.split_last() else {
-        return false;
-    };
-    let mut at = &mut root;
-    for part in above {
-        let Some(next) = at.get_mut(part) else {
-            return false;
-        };
-        at = next;
-    }
-    let Some(slot) = at.get_mut(*last) else {
-        return false;
-    };
-    if !slot.is_boolean() {
-        return false;
-    }
-    *slot = serde_json::json!(on);
-    match serde_json::from_value::<pecofence_core::Settings>(root) {
-        Ok(s) => {
-            *settings = s;
-            true
-        }
-        Err(_) => false,
-    }
+    *slot = !*slot;
+    true
 }
 
 #[cfg(test)]
@@ -484,6 +600,7 @@ mod tests {
     fn the_hubs_switches_are_settings_that_exist_and_flip() {
         let mut s = pecofence_core::Settings::default();
         for path in [
+            "autostart",
             "quickHide.enabled",
             "inboxFence",
             "rollUp.hoverPeek",
@@ -494,17 +611,79 @@ mod tests {
             "tools.dialogJump",
             "iconTint",
         ] {
-            let before = hub_bool(&s, path);
-            assert!(
-                hub_set_bool(&mut s, path, !before),
-                "{path} is not a switch"
-            );
-            assert_eq!(hub_bool(&s, path), !before, "{path} did not flip");
-            assert!(hub_set_bool(&mut s, path, before));
+            let pointer = format!("/{}", path.replace('.', "/"));
+            let read = |s: &Settings| {
+                hub_controls(s)
+                    .pointer(&pointer)
+                    .unwrap()
+                    .as_bool()
+                    .unwrap()
+            };
+            let before = read(&s);
+            assert!(flip_control(&mut s, path));
+            assert_eq!(read(&s), !before, "{path} did not flip");
+            assert!(flip_control(&mut s, path));
         }
-        // A command dressed as a switch is refused, not written anywhere.
-        assert!(!hub_set_bool(&mut s, "rules.keepUpdated.nope", true));
-        assert!(!hub_set_bool(&mut s, "noSuchSwitch", true));
-        assert!(!hub_set_bool(&mut s, "theme", true));
+        assert!(!flip_control(&mut s, "hub.enabled"));
+        assert!(!flip_control(&mut s, "hideRealIcons"));
+        assert!(!flip_control(&mut s, "theme"));
+        assert!(hub_controls(&s).get("hub").is_none());
+    }
+
+    fn private_fence() -> Fence {
+        let mut f = Fence::new(
+            "never send",
+            FenceKind::Virtual,
+            pecofence_core::NormGeometry {
+                monitor: String::new(),
+                x: 0.,
+                y: 0.,
+                w: 200.,
+                h: 200.,
+                work_w: 1000.,
+                work_h: 800.,
+                anchor: pecofence_core::Anchor::LeftTop,
+            },
+        );
+        f.private_box = Some(pecofence_core::vault::PrivateBox::new("test"));
+        f
+    }
+
+    #[test]
+    fn both_lock_states_stay_out_of_search_and_counts() {
+        let mut f = private_fence();
+        let mut handles = Vec::new();
+        for locked in [true, false] {
+            f.private_box.as_mut().unwrap().locked = locked;
+            let (public, boxes) = directory(std::slice::from_ref(&f), &mut handles, |_| {
+                panic!("counted a vault")
+            });
+            assert!(public.is_empty());
+            assert_eq!(boxes, [json!({"slot": 0, "locked": locked})]);
+        }
+        assert_eq!(handles, [f.id]);
+    }
+
+    #[test]
+    fn quick_restore_cannot_erase_or_reintroduce_a_vault() {
+        let mut config = Config::default();
+        let layout = pecofence_core::Layout {
+            shown: 0,
+            fingerprint: vec![],
+            fences: vec![private_fence()],
+        };
+        config.snapshots.push(Snapshot {
+            id: Uuid::new_v4(),
+            name: String::new(),
+            ts: 0,
+            layouts: vec![layout.clone()],
+            notes: Default::default(),
+            scripts: Default::default(),
+        });
+        assert!(quick_restore(&config).is_none());
+        config.snapshots[0].layouts[0].fences[0].private_box = None;
+        assert!(quick_restore(&config).is_some());
+        config.layouts.push(layout);
+        assert!(quick_restore(&config).is_none());
     }
 }

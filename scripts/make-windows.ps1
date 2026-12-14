@@ -1,5 +1,5 @@
 #requires -Version 5.1
-# Build once, then package the same binaries as a ZIP and an Inno Setup installer.
+# Build once for the ZIP and Inno Setup installer. The ZIP also ships plugin-check.
 [CmdletBinding()]
 param(
   [ValidateSet("All", "Portable", "Installer")][string]$Format = "All",
@@ -37,8 +37,7 @@ try {
   if ($Version -notmatch '^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$' -or $Version -cne $workspaceVersion) {
     throw "Package version must match Cargo.toml ($workspaceVersion)"
   }
-  if (-not $Repository) { $Repository = $env:GITHUB_REPOSITORY }
-  if (-not $Repository) { $Repository = "DayuanJiang/PecoFence" }
+  if (-not $Repository) { $Repository = "nguyenminhhieu19nht/YuuDesk" }
   if ($Repository -notmatch '^[A-Za-z0-9][A-Za-z0-9-]*/[A-Za-z0-9_.-]+$' -or $Repository.Split('/')[1] -in @('.', '..')) {
     throw "Repository must be a GitHub owner/repository name"
   }
@@ -47,19 +46,26 @@ try {
     . "$PSScriptRoot/find-iscc.ps1"
     $Iscc = Find-Iscc $Iscc
   }
-  if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
-    $env:PATH = (Join-Path $env:USERPROFILE ".cargo/bin") + ";" + $env:PATH
+  $commonExes = @("pecofence.exe", "pecofence-watchdog.exe", "pecofence-shell.exe", "pecofence-cli.exe")
+  $portableExes = @()
+  $tools = @("-p", "pecofence-cli")
+  if ($Format -ne "Installer") {
+    $portableExes += "pecofence-plugin-check.exe"
+    $tools += @("-p", "pecofence-plugin-check")
   }
   if (-not $SkipBuild) {
-    & cargo build --locked --release -p pecofence -p pecofence-watchdog -p pecofence-shell --target-dir $TargetDir
+    if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
+      $env:PATH = (Join-Path $env:USERPROFILE ".cargo/bin") + ";" + $env:PATH
+    }
+    & cargo build -j 2 --locked --release -p pecofence -p pecofence-watchdog -p pecofence-shell --target-dir $TargetDir
     if ($LASTEXITCODE -ne 0) { throw "App/watchdog/shell helper build failed" }
     # Keep the CLI's schemars feature out of the GUI executable.
-    & cargo build --locked --release -p pecofence-cli --target-dir $TargetDir
-    if ($LASTEXITCODE -ne 0) { throw "CLI build failed" }
+    & cargo build -j 2 --locked --release @tools --target-dir $TargetDir
+    if ($LASTEXITCODE -ne 0) { throw "Command-line tools build failed" }
   }
 
   $release = [IO.Path]::GetFullPath((Join-Path $TargetDir "release"))
-  foreach ($exe in @("pecofence.exe", "pecofence-watchdog.exe", "pecofence-shell.exe", "pecofence-cli.exe")) {
+  foreach ($exe in ($commonExes + $portableExes)) {
     if (-not (Test-Path -LiteralPath (Join-Path $release $exe) -PathType Leaf)) {
       throw "Missing $exe in $release"
     }
@@ -70,10 +76,10 @@ try {
 
   $distRoot = Join-Path $root "dist"
   $stagingRoot = [IO.Path]::GetFullPath((Join-Path $distRoot ".staging"))
-  $baseName = "pecofence-v$Version-x64"
+  $baseName = "YuuDesk-$Version-x64"
   $common = Join-Path $stagingRoot "$baseName-common"
   Reset-Stage $common
-  foreach ($exe in @("pecofence.exe", "pecofence-watchdog.exe", "pecofence-shell.exe", "pecofence-cli.exe")) {
+  foreach ($exe in $commonExes) {
     Copy-Item -LiteralPath (Join-Path $release $exe) -Destination $common
   }
   Copy-Item -LiteralPath "third_party/webview2/WebView2Loader.x64.dll" -Destination (Join-Path $common "WebView2Loader.dll")
@@ -92,9 +98,15 @@ try {
     $guide = if ($mode -eq "portable") { "docs/PORTABLE.md" } else { "docs/INSTALLER.md" }
     Copy-Item -LiteralPath $guide -Destination (Join-Path $stage "README.md")
     if ($mode -eq "portable") {
-      $zip = Join-Path $distRoot "$baseName-portable.zip"
+      Copy-Item -LiteralPath "NOTICE" -Destination $stage
+      foreach ($exe in $portableExes) {
+        Copy-Item -LiteralPath (Join-Path $release $exe) -Destination $stage
+      }
+      $zip = Join-Path $distRoot "$baseName.zip"
       Compress-Archive -Path "$stage/*" -DestinationPath $zip -Force
       Write-Checksum $zip
+      & $Python scripts/test-windows-packaging.py --portable-only --target-dir $TargetDir
+      if ($LASTEXITCODE -ne 0) { throw "Portable verification failed" }
     } else {
       & $Iscc --quiet "--define=PayloadDir=$stage" "--define=AppVersion=$Version" "--define=Repository=$Repository" "--output-dir=$distRoot" "--output-filename=$baseName-setup" packaging/inno/pecofence.iss
       if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed" }

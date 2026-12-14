@@ -3,7 +3,7 @@ name = "pecofence"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "PecoFence: group your desktop icons into glass fences on Windows 11."
+description = "YuuDesk: organize your Windows desktop into glass fences."
 build = "build.rs"
 
 [[bin]]
@@ -11,6 +11,10 @@ name = "pecofence"
 path = "src/main.rs"
 
 [dependencies]
+qrcodegen = "1.8"
+base64 = "0.22"
+flate2 = "1"
+sha2.workspace = true
 windows-core = { workspace = true }
 windows-webview = { workspace = true }
 uuid = { workspace = true }

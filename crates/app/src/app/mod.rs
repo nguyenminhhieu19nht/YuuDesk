@@ -99,6 +99,7 @@ mod settings;
 mod shared_folder;
 mod smart;
 mod smart_editor;
+mod studio;
 mod sync;
 mod tabs;
 #[cfg(test)]

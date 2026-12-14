@@ -617,8 +617,14 @@ try {
     $w = Json (Invoke-Cli @("fence", "get", $top)).Out
     Check "expandUpward resize --h keeps the top edge of a fence that opened downward" ($w.rect.h -eq ($was.h - 60) -and $w.rect.y -eq $was.y) "before=$($was | ConvertTo-Json -Compress) after=$($w.rect | ConvertTo-Json -Compress)"
     # Dock to top: the title row at the top edge, opening downward; the switch stays on.
-    Invoke-Cli @("fence", "dock-top", $top) | Out-Null
-    $w = Json (Invoke-Cli @("fence", "get", $top)).Out
+    $dock = Invoke-Cli @("fence", "dock-top", $top)
+    # The saved rect lands before the native roll animation. Check the final title row.
+    $deadline = (Get-Date).AddSeconds(3)
+    do {
+        Start-Sleep -Milliseconds 80
+        $w = Json (Invoke-Cli @("fence", "get", $top)).Out
+    } while (($w.windowRect.y -ne $work.y -or $w.windowRect.h -ne $row.h) -and (Get-Date) -lt $deadline)
+    Check "dock-top completed the roll" ($dock.Code -eq 0 -and $w.windowRect.h -eq $row.h) $dock.Err
     Check "dock-top: the title row sits at the top, the switch stays on" ($w.expandUpward -eq $true -and $w.rolledUp -eq $true -and $w.windowRect.y -eq $work.y -and $w.rect.y -eq $work.y) "rect=$($w.rect | ConvertTo-Json -Compress) window=$($w.windowRect | ConvertTo-Json -Compress)"
     Start-Sleep -Milliseconds 800
     Invoke-Cli @("fence", "unroll", $top) | Out-Null
@@ -626,6 +632,20 @@ try {
     $w = Json (Invoke-Cli @("fence", "get", $top)).Out
     Check "dock-top: opens downward from the top edge" ($w.rolledUp -eq $false -and $w.windowRect.y -eq $work.y) "window=$($w.windowRect | ConvertTo-Json -Compress)"
     Invoke-Cli @("fence", "delete", $top) | Out-Null
+
+    # Exercise the actual organizer with the isolated profile after all geometry tests.
+    $r = Invoke-Cli @("organize", "--sort-apps")
+    $sorted = Json $r.Out
+    Check "apps only returns counts without arranging fences" ($r.Code -eq 0 -and $null -ne $sorted.looseApps -and $sorted.arranged -eq 0 -and $sorted.sorted -eq 0 -and $sorted.snapshotId) $r.Err
+    $r = Invoke-Cli @("organize", "--sort-apps")
+    Check "repeating app grouping makes no more moves" ($r.Code -eq 0 -and (Json $r.Out).routed -eq 0) $r.Err
+    $r = Invoke-Cli @("organize", "--all")
+    $full = Json $r.Out
+    Check "full organizer returns its own snapshot" ($r.Code -eq 0 -and $full.snapshotId -and $full.snapshotId -ne $sorted.snapshotId -and $null -ne $full.arranged) $r.Err
+    if ($sorted.snapshotId) {
+        $r = Invoke-Cli @("snapshot", "restore", $sorted.snapshotId)
+        Check "restore pre-organizer snapshot" ($r.Code -eq 0) $r.Err
+    }
 }
 finally {
     if ($app -and -not $app.HasExited) { Stop-Process -Id $app.Id -Force }

@@ -8,7 +8,9 @@ const settingsUrl = new URL('../ui/settings.html', import.meta.url);
 // The host inlines the design tokens at `__DESIGN_TOKENS__` (settings_host.rs): serve the page
 // the way it ships, so a class the tokens already define cannot hide behind the placeholder.
 const designTokens = await readFile(new URL('../ui/design-tokens.css', import.meta.url), 'utf8');
-const readSettings = async () => (await readFile(settingsUrl, 'utf8')).replace('__DESIGN_TOKENS__', designTokens);
+const readSettings = async () => (await readFile(settingsUrl, 'utf8')).replace('__DESIGN_TOKENS__', designTokens)
+  .replace('/*__STUDIO_JS__*/', () => studio);
+const studio = await readFile(new URL('../ui/studio.js', import.meta.url), 'utf8');
 const languageTags = ['en', 'vi'];
 const catalogs = Object.fromEntries(await Promise.all(languageTags.map(async language =>
   [language, JSON.parse(await readFile(new URL('../locales/' + language + '.json', import.meta.url), 'utf8'))])));
@@ -72,7 +74,8 @@ function bridge() {
   const state = JSON.parse(document.getElementById('fixture').textContent);
   const catalogs = JSON.parse(document.getElementById('fixture-catalogs').textContent);
   window.testMessages = [];
-  let receive;
+  const handlers = new Set();
+  const receive = event => handlers.forEach(handler => handler(event));
   window.testSummary = (itemCount) => receive({ data: { type: 'workspaceSummary', fenceCount: state.fences.length, itemCount } });
   window.testRefresh = () => receive({ data: structuredClone(state) });
   window.testUpdate = (update) => receive({ data: { type: 'update', update } });
@@ -83,7 +86,8 @@ function bridge() {
   delete Crypto.prototype.randomUUID;
   window.chrome = {
     webview: {
-      addEventListener(_type, handler) { receive = handler; },
+      addEventListener(_type, handler) { handlers.add(handler); },
+      removeEventListener(_type, handler) { handlers.delete(handler); },
       postMessage(message) {
         window.testMessages.push(structuredClone(message));
         if (message.type === 'patchSettings') {
@@ -190,8 +194,8 @@ function bridge() {
         if (message.name === 'feedbackInfo') {
           // Mirror the host: what may be sent besides the user's text.
           // The host sizes the log for the message and says for how long a one.
-          setTimeout(() => receive({ data: { type: 'feedbackInfo', url: 'https://feedback.test/feedback', app: '0.1.4', language: state.locale,
-            crashed: !!state.crashed, system: { app: 'PecoFence 0.1.4 (ZIP / winget)', windows: 'build 26200' },
+          setTimeout(() => receive({ data: { type: 'feedbackInfo', url: 'https://feedback.test/feedback', app: '2.0.0-beta', language: state.locale,
+            crashed: !!state.crashed, system: { app: 'YuuDesk 2.0.0-beta (ZIP / winget)', windows: 'build 26200' },
             log: 'INFO pecofence::app: config loaded fences=4', messageBytes: message.messageBytes ?? 0 } }), 0);
         }
         // Mirror the host: the system colour dialog answers with the colour picked there.
@@ -577,7 +581,7 @@ async function runTests() {
     const catalog = current().plugins.list;
     current().plugins.list = [...catalog, ...['team-todos', 'office-clock'].map(id => ({
       ...catalog[2], id, name: id, installed: true, state: 'add', page: false, localSource: true,
-      removalPrompt: '从 PecoFence 移除“' + id + '”？它的栅栏和保存的数据会被删除，源文件夹会保留。',
+      removalPrompt: '从 YuuDesk 移除“' + id + '”？它的栅栏和保存的数据会被删除，源文件夹会保留。',
     }))];
     frame.contentWindow.testRefresh();
     await settle();
@@ -1206,6 +1210,16 @@ async function runTests() {
     assert(doc.getElementById('fenceTransparentOnHover').hidden, 'Stay-transparent switch offered for a fence that is not fully transparent');
     change(doc, 'fenceIconAlign', 'center'); await settle();
     assert(messages().at(-1).id === 'fence-a' && messages().at(-1).prop === 'iconAlign' && messages().at(-1).value === 'center', 'Icon alignment not posted');
+  });
+  await test('App sorting is separate from the selected full organizer steps', async () => {
+    doc = await reset();
+    doc.querySelector('[data-page=fences]').click();
+    const runs = () => frame.contentWindow.testMessages.filter(m => m.type === 'organize');
+    doc.getElementById('organizeSortApps').click(); await settle();
+    assert(runs().at(-1).steps.join() === 'sort_apps', 'Apps only must skip files and layout');
+    doc.getElementById('orgFit').checked = false;
+    doc.getElementById('organizeEverything').click(); await settle();
+    assert(runs().at(-1).steps.join() === 'route_items,sort_contents,align_grid,arrange_widgets', 'Full run must respect the checked steps');
   });
   await test('应用到所有栅栏 gives one group of options to the other fences, leaves the desktop-like 「桌面」 alone, and 撤销 sets them back', async () => {
     doc = await reset();
@@ -2160,7 +2174,7 @@ async function runTests() {
     assert(trayTexts().every(s => s.includes('托盘菜单')), 'With the icon shown the two texts name the tray menu: ' + trayTexts().join(' | '));
     tray.click(); await settle();
     assert(current().settings.showTrayIcon === false, 'The switch did not post');
-    assert(!quit.hidden && quit.querySelector('.t').textContent === '退出 PecoFence', 'No 退出 card while the icon is hidden');
+    assert(!quit.hidden && quit.querySelector('.t').textContent === '退出 YuuDesk', 'No 退出 card while the icon is hidden');
     assert(trayTexts().every(s => !s.includes('托盘')) && trayTexts()[0] === '桌面上还没有栅栏。可以在桌面空白处拖出一个矩形来新建。' && trayTexts()[1] === '按快捷键隐藏所有栅栏、显示 Windows 桌面图标，再按一次恢复', 'While the icon is hidden a text sends the user to the tray menu: ' + trayTexts().join(' | '));
     doc.getElementById('quitApp').click();
     const last = frame.contentWindow.testMessages.at(-1);
@@ -2238,7 +2252,7 @@ async function runTests() {
     const wd = rows()[titles().indexOf('临时显示 Windows 桌面')];
     assert(wd.querySelector('small').textContent.startsWith('常规 › 隐藏栅栏 · ') && wd.querySelector('small mark'), 'Path or snippet missing: ' + wd.textContent);
     // A card its page hides now (the keep switch while the Windows icons show) stays out.
-    assert(!titles().includes('退出 PecoFence 时保持 Windows 桌面图标隐藏'), 'A hidden card was listed');
+    assert(!titles().includes('退出 YuuDesk 时保持 Windows 桌面图标隐藏'), 'A hidden card was listed');
     // ↓ and Enter open the pick on its page, tinted, with the focus on its control.
     const target = titles().indexOf('为空时自动隐藏');
     for (let i = 0; i < target; i++) key(box, 'ArrowDown', 40);
@@ -2805,7 +2819,7 @@ async function runTests() {
   });
   await test('The Store rating button appears only in the Store edition; the manual and support buttons post', async () => {
     doc.querySelector('[data-page=about]').click();
-    // The button has a card of its own (给 PecoFence 评分), which is what is hidden.
+    // The button has a card of its own (给 YuuDesk 评分), which is what is hidden.
     const rate = doc.getElementById('rateStore'), rateCard = doc.getElementById('rateCard'), star = doc.getElementById('starRepo'), manual = doc.getElementById('openManual');
     current().storeEdition = false;
     frame.contentWindow.testRefresh(); await settle();
@@ -2865,7 +2879,9 @@ async function runTests() {
     assert(card.hidden, 'Update card shown without update info (Store edition)');
     assert(autoCard.hidden, 'The automatic check switch shown in the Store edition');
     const show = async update => { current().update = update; frame.contentWindow.testUpdate(update); await settle(); };
-    const installer = { edition: 'installer', version: '0.1.4', installs: true };
+    const installer = { edition: 'installer', version: '2.0.0', installs: true };
+    const available = '有新版本 2.0.0。安装时 YuuDesk 会先退出，装好后自动重新打开。';
+    const site = doc.getElementById('updateSite');
     await show({ ...installer, state: 'idle', version: null });
     assert(!card.hidden && button.textContent === '检查更新' && !button.disabled && !button.classList.contains('accent') && status.textContent === '', 'Idle card wrong');
     assert(!autoCard.hidden && autoSwitch.getAttribute('aria-checked') === 'true', 'The automatic check switch not shown on');
@@ -2882,7 +2898,7 @@ async function runTests() {
     assert(frame.contentWindow.getComputedStyle(status, '::before').width === '12px', 'The ring is not 12 px');
     await show({ ...installer, state: 'available' });
     assert(!status.classList.contains('busy') && ring().length === 0, 'The ring stays after the check has ended');
-    assert(status.textContent.startsWith('有新版本 0.1.4。') && button.textContent === '下载并安装' && button.classList.contains('accent'), 'Available (installer) wrong: ' + status.textContent);
+    assert(status.textContent === available && button.textContent === '下载并安装' && button.classList.contains('accent'), 'Available (installer) wrong: ' + status.textContent);
     button.click(); assert(lastAction() === 'installUpdate', 'Install not requested');
     await show({ ...installer, state: 'downloading' });
     assert(button.disabled && button.textContent === '下载并安装' && status.textContent === '正在下载新版本…', 'Downloading state wrong');
@@ -2891,19 +2907,25 @@ async function runTests() {
     // The ZIP edition replaces its own files with the release's zip; a winget copy, or a
     // release without the zip, opens the release page.
     await show({ ...installer, edition: 'zip', state: 'available' });
-    assert(status.textContent.startsWith('有新版本 0.1.4。') && button.textContent === '下载并安装', 'ZIP card wrong: ' + status.textContent);
+    assert(status.textContent === available && button.textContent === '下载并安装', 'ZIP card wrong: ' + status.textContent);
     button.click(); assert(lastAction() === 'installUpdate', 'The ZIP edition did not ask for the update');
     await show({ ...installer, edition: 'zip', state: 'available', installs: false });
-    assert(status.textContent === '有新版本 0.1.4' && button.textContent === '打开下载页', 'ZIP card without a zip wrong: ' + status.textContent);
+    assert(status.textContent === '有新版本 2.0.0' && button.textContent === '打开下载页' && site.hidden, 'ZIP card without a zip wrong: ' + status.textContent);
     button.click(); assert(lastAction() === 'openReleasePage', 'Release page not requested');
     await show({ ...installer, state: 'downloadFailed', version: null });
-    assert(status.textContent === '请稍后再试，或到 pecofence.jiang.jp 下载最新版本：没能下载新版本。' && button.textContent === '检查更新', 'Download failure wrong');
+    assert(status.textContent === '下载失败。请稍后重试或访问 YuuDesk 的 GitHub 发布页。' && button.textContent === '检查更新' && !button.disabled, 'Download failure wrong: ' + status.textContent);
+    assert(!site.hidden && site.textContent === '打开下载页', 'Download failure did not offer the release page');
+    site.click(); assert(lastAction() === 'openDownloadPage', 'Download fallback not requested');
+    const checkFailed = '无法检查更新。请稍后重试或访问 YuuDesk 的 GitHub 发布页。';
     await show({ ...installer, state: 'checkFailed', version: null });
-    assert(status.textContent === '请稍后再试，或到 pecofence.jiang.jp 下载最新版本：没能连上 GitHub 和 PecoFence 网站，检查不了更新。' && button.textContent === '检查更新', 'Check failure wrong');
+    assert(status.textContent === checkFailed && button.textContent === '检查更新' && !button.disabled && !site.hidden, 'Check failure wrong: ' + status.textContent);
+    button.click(); assert(lastAction() === 'checkUpdate', 'Retry did not request an update check');
     frame.contentWindow.testRefresh(); await settle();
-    assert(status.textContent === '请稍后再试，或到 pecofence.jiang.jp 下载最新版本：没能连上 GitHub 和 PecoFence 网站，检查不了更新。', 'State refresh lost the update card');
+    assert(status.textContent === checkFailed, 'State refresh lost the update card');
     change(doc, 'language', 'en'); await settle();
-    assert(status.textContent === "Try again later, or get the latest version from pecofence.jiang.jp: couldn't reach GitHub or the PecoFence website to check for updates." && button.textContent === 'Check for updates', 'English card wrong: ' + status.textContent);
+    assert(status.textContent === 'Could not check for updates. Try again later or visit YuuDesk releases on GitHub.' && button.textContent === 'Check for updates', 'English card wrong: ' + status.textContent);
+    change(doc, 'language', 'vi'); await settle();
+    assert(status.textContent === 'Không thể kiểm tra cập nhật. Hãy thử lại sau hoặc truy cập trang phát hành YuuDesk trên GitHub.' && button.textContent === 'Kiểm tra cập nhật' && site.textContent === 'Mở trang tải xuống', 'Vietnamese card wrong: ' + status.textContent);
   });
 
   await test('Feedback page shows what will be sent and posts the report', async () => {
@@ -2928,7 +2950,7 @@ async function runTests() {
     const { url, init, body } = requests[0];
     assert(url === 'https://feedback.test/feedback' && init.method === 'POST' && init.headers['Content-Type'] === 'application/json', 'Wrong request');
     assert(body.kind === 'idea' && body.message === 'Fences vanish after sleep' && body.email === 'jane@example.com', 'Wrong report: ' + init.body);
-    assert(body.app === '0.1.4' && body.language === 'zh-CN' && body.crash === false, 'Wrong facts: ' + init.body);
+    assert(body.app === '2.0.0-beta' && body.language === 'zh-CN' && body.crash === false, 'Wrong facts: ' + init.body);
     assert(body.system.windows === 'build 26200' && body.log.includes('config loaded'), 'Diagnostics missing');
     assert(feedbackOutcomes().at(-1) === 201, 'Outcome not reported to the host');
     assert(!errorShown(doc) && doc.getElementById('fbMessage').value === '', 'Sent message was not cleared');
@@ -2956,7 +2978,7 @@ async function runTests() {
     doc.getElementById('fbSend').click(); await settle();
     const body = requests[0].body;
     assert(body.system === null && body.log === null && body.language === null && body.email === null, 'Diagnostics sent with the log off: ' + requests[0].init.body);
-    assert(body.app === '0.1.4', 'Version missing');
+    assert(body.app === '2.0.0-beta', 'Version missing');
   });
   await test('Failed sends keep the message and say why', async () => {
     doc = await reset();
@@ -3166,7 +3188,7 @@ async function runTests() {
     let copied = '';
     doc.execCommand = cmd => { copied = cmd === 'copy' ? doc.querySelector('textarea[readonly]')?.value || '' : ''; return true; };
     doc.getElementById('copyAiPrompt').click(); await settle();
-    assert(copied.includes('`C:\\PecoFence\\pecofence-cli.exe skill`') && copied.includes('PecoFence'), 'Prompt does not name the CLI: ' + copied);
+    assert(copied.includes('`C:\\PecoFence\\pecofence-cli.exe skill`') && copied.includes('YuuDesk'), 'Prompt does not name YuuDesk and its CLI: ' + copied);
     assert(!doc.querySelector('textarea[readonly]') && doc.getElementById('toast').classList.contains('on'), 'Copy left its field or showed no toast');
     doc.getElementById('openCliDocs').click(); await settle();
     assert(sent('openCliDocs').length === 1, 'CLI guide not opened');
@@ -3345,7 +3367,7 @@ async function runTests() {
     const errors = ew().testMessages.filter(m => m.name === 'pageError');
     assert(!errors.length, 'Page error: ' + JSON.stringify(errors));
   });
-  await test('Smart fence editor: 任一 with Everything syntax refuses a row only PecoFence tests, and says which', async () => {
+  await test('Smart fence editor: 任一 with Everything syntax refuses a row only YuuDesk tests, and says which', async () => {
     doc = await openEditor('fence=new');
     const w = doc.getElementById('seWindow');
     sePick(rowsOf(doc)[1].querySelector('.se-kind'), 'everything'); await settle();
@@ -3778,9 +3800,9 @@ async function runTests() {
     for (const word of ['「', '」', '关掉', '关上', '标题行', '指针', 'Chameleon', '没有命中']) assert(!text.includes(word), 'The page still says ' + word + ': …' + text.slice(Math.max(0, text.indexOf(word) - 20), text.indexOf(word) + 20) + '…');
     const titles = [...doc.querySelectorAll('main .card .t')].map(el => el.textContent.trim());
     assert(titles.filter(x => x === 'Windows 桌面图标').length === 1 && titles.includes('修复 Windows 桌面图标'), 'Two cards are named Windows 桌面图标');
-    assert(titles.includes('退出 PecoFence 时保持 Windows 桌面图标隐藏') && titles.includes('不符合任何规则的项目') && titles.includes('图标融入背景'), 'Titles: ' + titles.join(' | '));
+    assert(titles.includes('退出 YuuDesk 时保持 Windows 桌面图标隐藏') && titles.includes('不符合任何规则的项目') && titles.includes('图标融入背景'), 'Titles: ' + titles.join(' | '));
     const help = title => [...doc.querySelectorAll('main .card')].find(c => c.querySelector('.t')?.textContent.trim() === title).querySelector('.s').textContent;
-    assert(help('退出 PecoFence 时保持 Windows 桌面图标隐藏').length <= 75, 'The help of the keep-hidden switch has ' + help('退出 PecoFence 时保持 Windows 桌面图标隐藏').length + ' characters');
+    assert(help('退出 YuuDesk 时保持 Windows 桌面图标隐藏').length <= 75, 'The help of the keep-hidden switch has ' + help('退出 YuuDesk 时保持 Windows 桌面图标隐藏').length + ' characters');
     assert(help('在桌面空白处拖出矩形时显示“新建栅栏”按钮').length <= 50, 'The help of the new-fence button has ' + help('在桌面空白处拖出矩形时显示“新建栅栏”按钮').length + ' characters');
     assert(/^全透明.*更透明.*更厚实/.test(help('不透明度')), '不透明度 does not explain its choices in order: ' + help('不透明度'));
     assert(!doc.querySelector('#dialogJumpDemo > .s'), 'The demo repeats the help of 对话框跳转');
@@ -4361,7 +4383,7 @@ async function runTests() {
     // What stays in the row: what is sent, data and states.
     doc.querySelector('[data-page=about]').click();
     const stats = doc.querySelector('[data-bind=usageStats]').closest('.card'), sent = stats.querySelector('.s');
-    assert(sent.offsetHeight && sent.textContent.includes('文件名、路径和你输入的文字不会发送') && !stats.querySelector('.info'), 'The line of 帮助改进 PecoFence is not in its row');
+    assert(sent.offsetHeight && sent.textContent.includes('文件名、路径和你输入的文字不会发送') && !stats.querySelector('.info'), 'The line of 帮助改进 YuuDesk is not in its row');
     assert(doc.getElementById('fbAttachHelp').offsetHeight && !doc.getElementById('fbAttachHelp').closest('.card').querySelector('.info'), 'The line of 附带诊断日志 is not in its row');
     assert(doc.getElementById('desktopIconsStatus').offsetHeight, 'The state of the Windows icons is not in its row');
     doc.querySelector('[data-page=layout]').click();
@@ -4623,7 +4645,7 @@ const server = http.createServer(async (request, response) => {
       initial.locale = language;
       initial.translations = catalogs[language] || {};
       if (url.pathname === '/preview') {
-        html = html.replace('<title>PecoFence 设置</title>', '<title>PecoFence · 设计预览</title>');
+        html = html.replace('<title>YuuDesk 设置</title>', '<title>YuuDesk · 设计预览</title>');
         if (url.searchParams.get('style') === 'liquidGlass') initial.settings.themeStyle = 'liquidGlass';
         if (url.searchParams.get('mode') === 'light') {
           initial.settings.theme = 'light';

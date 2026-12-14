@@ -1,22 +1,24 @@
-﻿//! Deterministic Auto-Organizer.
+//! Deterministic Auto-Organizer.
 //!
 //! Nothing here uses AI: every step is a fixed computation over the fences' geometry (in DIP,
 //! relative to a monitor's work area) and the item counts. The app calls these steps in the
-//! order the user ticked, and persists the result â€” always after saving a `before-auto-organize`
-//! snapshot so a single Ctrl+Z (or a snapshot restore) puts everything back.
+//! order the user ticked, after saving a `before-auto-organize` snapshot for recovery.
 //!
 //! The steps are independent switches:
-//!   1. `route_items`      â€” file desktop items into the best fence (the app's rule engine).
-//!   2. `sort_contents`    â€” order each fence's items (the app's sort modes).
-//!   3. `fit_dimensions`   â€” recompute each fence's height to hold its icons (no empty room).
-//!   4. `align_grid`       â€” lay every fence on an even grid with `snapping.gap_px` and no overlap.
-//!   5. `arrange_widgets`  â€” gather the tool/widget fences into one uniform column.
-//!   6. `compact_secondary`â€” roll up the secondary fences (`Downloads & Temp` and the like).
+//!   1. `route_items` files desktop items into existing fences.
+//!   2. `sort_contents` orders each fence's items.
+//!   3. `fit_dimensions` fits the displayed rows.
+//!   4. `align_grid` packs fences with a gap and no overlap.
+//!   5. `arrange_widgets` gathers widgets on the right.
+//!   6. `compact_secondary` rolls up secondary fences.
 //!
-//! This module owns the pure geometry (3â€“5); the app owns the item moves and the persists.
+//! This module owns the geometry (3–5). The app owns membership and persistence.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use uuid::Uuid;
+
+mod packing;
+pub use packing::{plan_geometry, plan_measured};
 
 /// One fence's box in DIP, relative to its monitor's work area.
 #[derive(Clone, Debug, PartialEq)]
@@ -33,6 +35,7 @@ pub struct FenceBox {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct OrganizeOptions {
     pub route_items: bool,
+    pub apps_only: bool,
     pub sort_contents: bool,
     pub fit_dimensions: bool,
     pub align_grid: bool,
@@ -45,6 +48,7 @@ impl OrganizeOptions {
     pub fn everything() -> Self {
         Self {
             route_items: true,
+            apps_only: false,
             sort_contents: true,
             fit_dimensions: true,
             align_grid: true,
@@ -57,6 +61,7 @@ impl OrganizeOptions {
     pub fn sort_apps() -> Self {
         Self {
             route_items: true,
+            apps_only: true,
             ..Self::default()
         }
     }
@@ -69,25 +74,13 @@ pub struct WorkDip {
     pub h: f32,
 }
 
-const MIN_W: f32 = 120.0;
 const TITLE_ROW: f32 = 32.0;
 const PAD: f32 = 16.0;
 
 impl WorkDip {
     pub fn new(w: f32, h: f32) -> Self {
-        Self {
-            w: w.max(MIN_W),
-            h: h.max(TITLE_ROW),
-        }
-    }
-}
-
-/// `ceil(a / b)` for positive floats.
-fn ceil_div(a: f32, b: f32) -> f32 {
-    if b <= 0.0 {
-        1.0
-    } else {
-        (a / b).ceil().max(1.0)
+        // Never invent room on a small monitor. The planner rejects unusable work areas.
+        Self { w, h }
     }
 }
 
@@ -99,121 +92,47 @@ pub fn fitting_height(count: usize, icon_size: f32, w: f32) -> f32 {
     let cell_w = icon + 24.0;
     let cell_h = icon + 40.0;
     let usable = (w - 2.0 * PAD).max(cell_w);
-    let columns = ceil_div(usable, cell_w) as usize;
-    let rows = ceil_div(count.max(1) as f32, columns as f32) as usize;
-    (TITLE_ROW + rows as f32 * cell_h + PAD).max(TITLE_ROW + cell_h)
+    // A partial last column cannot hold another icon.
+    let columns = (usable / cell_w).floor() as usize;
+    let rows = count.max(1).div_ceil(columns.max(1));
+    TITLE_ROW + rows as f32 * cell_h + PAD
 }
 
 /// Step 3: give each fence the height its items need. Widths are kept (the user chose them).
 pub fn fit_dimensions(boxes: &mut [FenceBox], counts: &[(Uuid, usize)], icon_size: f32) {
-    for b in boxes.iter_mut() {
-        let count = counts
-            .iter()
-            .find(|(id, _)| *id == b.id)
-            .map(|(_, n)| *n)
-            .unwrap_or(0);
-        // A fence with no icons keeps a one-cell height so it is never a bare title bar.
-        b.h = fitting_height(
-            count.max(if count == 0 { 1 } else { count }),
-            icon_size,
-            b.w,
-        );
+    let counts: HashMap<_, _> = counts.iter().rev().copied().collect();
+    for b in boxes {
+        b.h = fitting_height(counts.get(&b.id).copied().unwrap_or(0), icon_size, b.w);
     }
 }
 
-/// Gap that is at least the snapping gap but never larger than a quarter of the work area.
-fn gap_of(gap_px: f32) -> f32 {
-    gap_px.clamp(0.0, 64.0)
-}
-
-/// Step 5: gather `widget` fences into one uniform column on the right, matching widths, and
-/// return the width that column took (0 when there are no widgets). The app fences are moved
-/// left of it by [`align_grid`].
+/// Step 5: gather widgets on the right, wrapping if needed. Returns the width reserved
+/// from that edge, including spacing (zero if absent).
 pub fn arrange_widgets(
     boxes: &mut [FenceBox],
     widgets: &HashSet<Uuid>,
     gap_px: f32,
     work: WorkDip,
 ) -> f32 {
-    let gap = gap_of(gap_px);
-    let present: Vec<usize> = boxes
-        .iter()
-        .enumerate()
-        .filter(|(_, b)| widgets.contains(&b.id))
-        .map(|(i, _)| i)
-        .collect();
-    if present.is_empty() {
-        return 0.0;
-    }
-    let column_w = present
-        .iter()
-        .map(|&i| boxes[i].w)
-        .fold(MIN_W, f32::max)
-        .min(work.w - 2.0 * gap);
-    let right = (work.w - column_w - gap).max(gap);
-    let mut y = gap;
-    for &i in &present {
-        let b = &mut boxes[i];
-        b.w = column_w;
-        b.x = right;
-        b.y = y;
-        y += b.h + gap;
-    }
-    column_w + gap
-}
-
-/// Step 4: lay every fence on an even grid inside `work` with `gap_px` between neighbours and
-/// the screen edge, with no overlap. Fences keep their sizes; only positions change. The
-/// widget column, when [`arrange_widgets`] ran first, keeps its x (it is already on the right).
-pub fn align_grid(boxes: &mut [FenceBox], widgets: &HashSet<Uuid>, gap_px: f32, work: WorkDip) {
-    let gap = gap_of(gap_px);
-    // Non-widget fences flow column-major from the top-left; widgets stay in their column.
-    let mut order: Vec<usize> = boxes
-        .iter()
-        .enumerate()
-        .filter(|(_, b)| !widgets.contains(&b.id))
-        .map(|(i, _)| i)
-        .collect();
-    // A stable order: top-to-bottom, then left-to-right, as the user left them.
-    order.sort_by(|&a, &b| {
-        boxes[a]
-            .y
-            .partial_cmp(&boxes[b].y)
-            .unwrap_or(std::cmp::Ordering::Equal)
-            .then(
-                boxes[a]
-                    .x
-                    .partial_cmp(&boxes[b].x)
-                    .unwrap_or(std::cmp::Ordering::Equal),
-            )
-    });
-    // Right edge the app fences may use: before the widget column when there is one.
-    let limit_right = boxes
+    let opts = OrganizeOptions {
+        arrange_widgets: true,
+        ..Default::default()
+    };
+    arrange_geometry(boxes, &[], widgets, 48.0, &opts, work, gap_px);
+    boxes
         .iter()
         .filter(|b| widgets.contains(&b.id))
-        .map(|b| b.x)
-        .fold(work.w, f32::min);
-    let mut col_x = gap;
-    let mut col_w = 0.0f32;
-    let mut y = gap;
-    for &i in &order {
-        let (w, h) = (boxes[i].w, boxes[i].h);
-        // A fence taller than the whole work area still goes in a column of its own.
-        if y > gap && y + h > work.h - gap {
-            // Next column.
-            col_x += col_w + gap;
-            col_w = 0.0;
-            y = gap;
-        }
-        // A fence wider than the room left of the widget column is cut to fit.
-        let max_w = (limit_right - gap - col_x).max(MIN_W);
-        let w = w.min(max_w);
-        boxes[i].x = col_x;
-        boxes[i].y = y;
-        boxes[i].w = w;
-        y += h + gap;
-        col_w = col_w.max(w);
-    }
+        .map(|b| work.w - b.x)
+        .fold(0.0, f32::max)
+}
+
+/// Step 4: pack the app fences, treating widgets as fixed obstacles.
+pub fn align_grid(boxes: &mut [FenceBox], widgets: &HashSet<Uuid>, gap_px: f32, work: WorkDip) {
+    let opts = OrganizeOptions {
+        align_grid: true,
+        ..Default::default()
+    };
+    arrange_geometry(boxes, &[], widgets, 48.0, &opts, work, gap_px);
 }
 
 /// Runs the geometry steps the options ask for. Widget fences are those whose id is in
@@ -227,15 +146,18 @@ pub fn arrange_geometry(
     work: WorkDip,
     gap_px: f32,
 ) {
-    if opts.fit_dimensions {
-        fit_dimensions(boxes, counts, icon_size);
-    }
-    if opts.arrange_widgets {
-        arrange_widgets(boxes, widgets, gap_px, work);
-    }
-    if opts.align_grid {
-        align_grid(boxes, widgets, gap_px, work);
-    }
+    let planned = plan_geometry(
+        boxes,
+        &[],
+        counts,
+        widgets,
+        icon_size,
+        opts,
+        work,
+        gap_px,
+        "balanced",
+    );
+    boxes.clone_from_slice(&planned);
 }
 
 #[cfg(test)]
@@ -254,6 +176,280 @@ mod tests {
 
     fn overlap(a: &FenceBox, b: &FenceBox) -> bool {
         a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
+    }
+
+    fn check_layout(boxes: &[FenceBox], fixed: &[FenceBox], work: WorkDip) {
+        for (i, b) in boxes.iter().enumerate() {
+            assert!(b.w > 0.0 && b.h > 0.0 && b.x >= 0.0 && b.y >= 0.0);
+            assert!(
+                b.x + b.w <= work.w && b.y + b.h <= work.h,
+                "off screen: {b:?}"
+            );
+            for other in fixed.iter().chain(&boxes[..i]) {
+                assert!(!overlap(b, other), "overlap: {b:?} {other:?}");
+            }
+        }
+    }
+
+    fn pack(boxes: &[FenceBox], fixed: &[FenceBox], work: WorkDip, preset: &str) -> Vec<FenceBox> {
+        plan_geometry(
+            boxes,
+            fixed,
+            &[],
+            &HashSet::new(),
+            48.0,
+            &OrganizeOptions {
+                align_grid: true,
+                ..Default::default()
+            },
+            work,
+            8.0,
+            preset,
+        )
+    }
+
+    #[test]
+    fn fills_both_sides_and_below_a_pin_without_resizing() {
+        let work = WorkDip::new(560.0, 300.0);
+        let pin = [boxx(9, 180.0, 0.0, 180.0, 160.0)];
+        let boxes = [
+            boxx(1, 200.0, 0.0, 180.0, 160.0),
+            boxx(2, 200.0, 0.0, 560.0, 140.0),
+            boxx(3, 200.0, 0.0, 200.0, 160.0),
+        ];
+        for preset in ["balanced", "compact", "left", "right", "grid"] {
+            let plan = pack(&boxes, &pin, work, preset);
+            check_layout(&plan, &pin, work);
+            assert_eq!(plan.len(), boxes.len());
+            for (b, orig) in plan.iter().zip(&boxes) {
+                assert_eq!((b.id, b.w, b.h), (orig.id, orig.w, orig.h));
+            }
+            assert_eq!(pack(&plan, &pin, work, preset), plan);
+        }
+    }
+
+    #[test]
+    fn presets_use_opposite_edges_regular_cells_and_tighter_spacing() {
+        let work = WorkDip::new(900.0, 500.0);
+        let boxes = [
+            boxx(1, 0.0, 0.0, 130.0, 100.0),
+            boxx(2, 0.0, 0.0, 180.0, 120.0),
+        ];
+        let layout = |style| pack(&boxes, &[], work, style);
+        for b in layout("left") {
+            assert_eq!(b.x, 8.0);
+        }
+        for b in layout("right") {
+            assert_eq!(b.x + b.w, work.w - 8.0);
+        }
+        let grid = layout("grid");
+        assert_eq!(grid[0].y, grid[1].y);
+        assert_eq!(grid[1].x - grid[0].x, 188.0);
+        assert_eq!(layout("balanced"), layout("unknown"));
+        assert!(layout("compact")[1].x < layout("balanced")[1].x);
+    }
+
+    #[test]
+    fn overload_rolls_back_fitting_and_widget_moves_together() {
+        let work = WorkDip::new(600.0, 300.0);
+        let boxes = [
+            boxx(1, 15.0, 25.0, 220.0, 80.0),
+            boxx(2, 400.0, 20.0, 180.0, 100.0),
+        ];
+        let fixed = [boxx(3, 0.0, 150.0, 600.0, 150.0)];
+        let plan = plan_geometry(
+            &boxes,
+            &fixed,
+            &[(boxes[0].id, usize::MAX)],
+            &HashSet::from([boxes[1].id]),
+            48.0,
+            &OrganizeOptions::everything(),
+            work,
+            8.0,
+            "grid",
+        );
+        assert_eq!(plan, boxes);
+        check_layout(&plan, &fixed, work);
+    }
+
+    #[test]
+    fn very_small_work_area_relaxes_gap_before_failing_safely() {
+        let boxes = [boxx(1, 30.0, 10.0, 300.0, 140.0)];
+        let work = WorkDip::new(88.0, 50.0);
+        check_layout(&pack(&boxes, &[], work, "right"), &[], work);
+        for work in [WorkDip::new(60.0, 30.0), WorkDip::new(f32::NAN, 80.0)] {
+            assert_eq!(pack(&boxes, &[], work, "balanced"), boxes);
+        }
+    }
+
+    #[test]
+    fn each_switch_respects_stationary_boxes() {
+        let work = WorkDip::new(800.0, 500.0);
+        let boxes = [
+            boxx(1, 30.0, 20.0, 210.0, 90.0),
+            boxx(2, 580.0, 5.0, 200.0, 160.0),
+        ];
+        let fixed = [boxx(3, 20.0, 130.0, 250.0, 100.0)];
+        let widgets = HashSet::from([boxes[1].id]);
+        let run = |opts| {
+            plan_geometry(
+                &boxes,
+                &fixed,
+                &[(boxes[0].id, 8)],
+                &widgets,
+                48.0,
+                &opts,
+                work,
+                8.0,
+                "right",
+            )
+        };
+        assert_eq!(run(OrganizeOptions::sort_apps()), boxes);
+        assert_eq!(
+            run(OrganizeOptions {
+                fit_dimensions: true,
+                ..Default::default()
+            }),
+            boxes
+        );
+        for arrange_widgets in [true, false] {
+            let plan = run(OrganizeOptions {
+                arrange_widgets,
+                align_grid: !arrange_widgets,
+                ..Default::default()
+            });
+            let moving = usize::from(arrange_widgets);
+            assert_eq!(plan[1 - moving], boxes[1 - moving]);
+            assert_ne!(plan[moving], boxes[moving]);
+            check_layout(&plan, &fixed, work);
+        }
+    }
+
+    #[test]
+    fn app_can_claim_the_only_tall_slot_before_a_widget() {
+        let work = WorkDip::new(500.0, 300.0);
+        let boxes = [
+            boxx(1, 0.0, 0.0, 190.0, 270.0),
+            boxx(2, 0.0, 0.0, 180.0, 110.0),
+        ];
+        let fixed = [boxx(3, 0.0, 140.0, 280.0, 160.0)];
+        let plan = plan_geometry(
+            &boxes,
+            &fixed,
+            &[],
+            &HashSet::from([boxes[1].id]),
+            48.0,
+            &OrganizeOptions::everything(),
+            work,
+            8.0,
+            "balanced",
+        );
+        check_layout(&plan, &fixed, work);
+        assert!(plan[0].x >= 288.0);
+        assert!(plan[1].x + plan[1].w + 8.0 <= plan[0].x);
+    }
+
+    #[test]
+    fn legacy_and_preview_match_after_widget_width_changes() {
+        let work = WorkDip::new(920.0, 720.0);
+        let mut boxes = [
+            boxx(1, 0.0, 0.0, 144.0, 110.0),
+            boxx(2, 0.0, 0.0, 320.0, 140.0),
+        ];
+        let widgets = HashSet::from([boxes[0].id, boxes[1].id]);
+        let counts = [(boxes[0].id, 8)];
+        let opts = OrganizeOptions::everything();
+        let plan = plan_geometry(
+            &boxes,
+            &[],
+            &counts,
+            &widgets,
+            48.0,
+            &opts,
+            work,
+            8.0,
+            "balanced",
+        );
+        check_layout(&plan, &[], work);
+        assert_eq!(plan[0].h, fitting_height(8, 48.0, 320.0));
+        for _ in 0..2 {
+            arrange_geometry(&mut boxes, &counts, &widgets, 48.0, &opts, work, 8.0);
+            assert_eq!(plan, boxes);
+        }
+    }
+
+    #[test]
+    fn widgets_wrap_around_obstacles_and_keep_unreported_heights() {
+        let work = WorkDip::new(800.0, 320.0);
+        let boxes = [
+            boxx(1, 0.0, 0.0, 160.0, 195.0),
+            boxx(2, 0.0, 0.0, 180.0, 140.0),
+            boxx(3, 0.0, 0.0, 210.0, 170.0),
+        ];
+        let fixed = [boxx(4, 600.0, 0.0, 200.0, 100.0)];
+        let widgets = HashSet::from([boxes[0].id, boxes[1].id]);
+        let plan = plan_geometry(
+            &boxes,
+            &fixed,
+            &[],
+            &widgets,
+            48.0,
+            &OrganizeOptions::everything(),
+            work,
+            8.0,
+            "balanced",
+        );
+        check_layout(&plan, &fixed, work);
+        assert_eq!(plan[0].w, plan[1].w);
+        assert_ne!(plan[0].x, plan[1].x);
+        for (b, orig) in plan.iter().zip(boxes) {
+            assert_eq!(b.h, orig.h);
+        }
+    }
+
+    #[test]
+    fn many_fractional_boxes_are_stable_around_overlapping_partial_pins() {
+        let work = WorkDip::new(2560.4, 1350.6);
+        let fixed = [
+            boxx(800, -25.0, 75.3, 315.4, 96.0),
+            boxx(801, 142.0, 100.0, 369.2, 185.0),
+            boxx(802, 2100.2, 800.0, 720.0, 320.0),
+        ];
+        let boxes: Vec<_> = (0..130)
+            .map(|i| {
+                boxx(
+                    i,
+                    0.0,
+                    0.0,
+                    92.1 + (i * 13 % 61) as f32,
+                    50.6 + (i * 17 % 42) as f32,
+                )
+            })
+            .collect();
+        for preset in ["balanced", "compact", "left", "right", "grid"] {
+            let plan = pack(&boxes, &fixed, work, preset);
+            check_layout(&plan, &fixed, work);
+            assert_eq!(pack(&plan, &fixed, work, preset), plan);
+        }
+    }
+
+    #[test]
+    fn measured_heights_preserve_different_row_sizes_and_never_cross_pins() {
+        let boxes = [boxx(1, 0., 0., 250., 200.), boxx(2, 0., 200., 250., 200.)];
+        let work = WorkDip::new(850., 450.);
+        let pin = [boxx(3, 0., 0., 280., 240.)];
+        let layout = plan_measured(
+            &boxes,
+            &pin,
+            &HashSet::new(),
+            &OrganizeOptions::everything(),
+            work,
+            8.,
+            "balanced",
+            |b| Some(if b.id == boxes[0].id { 123. } else { 350. }),
+        );
+        check_layout(&layout, &pin, work);
+        assert_eq!((layout[0].h, layout[1].h), (123., 350.));
     }
 
     #[test]

@@ -3135,6 +3135,15 @@ impl FenceWindow {
             .and_then(|v| v.take_rail_growth_px())
     }
 
+    /// The organizer can relocate the fence. Its current distance to the bottom edge
+    /// must not limit the height of a plan on the same display.
+    pub fn organizer_height_dip(&self) -> Option<f32> {
+        self.view
+            .borrow()
+            .as_ref()
+            .map(|v| (v.wanted_height_px() as f32 / v.scale()).ceil())
+    }
+
     /// Columns, rows and fitting height of the fence currently shown ([`Self::active_fence`]).
     pub fn fit_report(&self) -> Option<FitReport> {
         self.view.borrow().as_ref().map(|v| v.fit_report())

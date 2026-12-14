@@ -1,4 +1,8 @@
-# PecoFence portable edition
+# YuuDesk 2.0.0-beta
+
+Giải nén toàn bộ rồi chạy `pecofence.exe`. Thêm `--portable` để lưu cấu hình bên cạnh chương trình. Mở Cài đặt → Khung → Studio bố cục để xem trước hoặc gửi bố cục sang điện thoại. [Hướng dẫn đầy đủ](https://github.com/nguyenminhhieu19nht/YuuDesk/blob/main/docs/YUUDESK-2.md)
+
+Open Settings → Fences → Layout Studio to preview and apply layouts or exchange them with [YuuDesk Pocket](https://nguyenminhhieu19nht.github.io/YuuDesk/).
 
 Upgrading from the previous name? Exit the old application first and keep your
 existing `config` directory. See the included [upgrade guide](UPGRADING.md).
@@ -8,14 +12,14 @@ Extract the complete ZIP and run `pecofence.exe`. Keep these files together:
 - `pecofence.exe`
 - `pecofence-watchdog.exe`
 - `pecofence-shell.exe`
+- `pecofence-plugin-check.exe`
 - `WebView2Loader.dll`
 - `pecofence-cli.exe` (optional command-line control, see below)
 
 Windows 10 1809 or later, or Windows 11 (x64), and Microsoft Edge WebView2 Runtime are required.
 
 Right-click the tray icon to open Settings or exit. Under General, choose your
-display language: English, Simplified/Traditional Chinese, Japanese, Korean,
-German, French, Spanish, Portuguese (Brazil), Russian, Italian, Turkish, Vietnamese or Follow system.
+display language from English, Vietnamese or Simplified Chinese.
 
 By default, settings are saved in `%APPDATA%\PecoFence\config.json`. Launch with
 `--portable` to use a `config` folder beside the executable.
@@ -30,12 +34,12 @@ the flag gets it the next time the copy is started with `--portable`.
 Double-click empty desktop space to hide/show fences. **Ctrl+Alt+Space** brings
 them above other windows; type while they are there to search them. Drag a title to
 move a fence; double-click it to roll up. **Ctrl+Alt+H** opens the Quick Control Hub
-(the “PecoFence Shortcut”): the everyday switches, a screenshot button and *organize
+with everyday switches, a screenshot button and *organize
 now* in one panel, with a shortcut you can pin to the desktop (`pecofence.exe --hub`
 / `--shortcut` open it too). Right-click a fence's title → **Make it a private box…**
 turns it into a password-protected vault (lock, change the password, or remove the
 box there; a locked box lists nothing and takes no drops). With neither QuickLook nor
-Seer running, **Space** previews the selected icon in PecoFence's own window.
+Seer running, **Space** previews the selected icon in YuuDesk's own window.
 **Settings → Tools** installs notes, a clock,
 the weather and more from the plugin store (a portable copy keeps them in its own `config\plugins`
 folder) and adds script fences of your own.
@@ -48,8 +52,7 @@ initiate, such as moving, renaming, copying and deleting, operate on real files.
 the new ZIP, replaces the program files in this folder and starts the new version; your
 `config` folder and files you added stay. When the folder cannot be written, is on a FAT or
 exFAT drive (many USB sticks) or the download fails, the download page opens instead: exit
-PecoFence and extract the new ZIP over this folder. A copy installed with winget is upgraded
-with `winget upgrade`.
+YuuDesk and extract the new ZIP over this folder.
 
 Exit restores Windows desktop icons. If needed, use **Fix missing desktop icons**
 in the tray menu, or **Show Windows desktop icons** in Settings → About.

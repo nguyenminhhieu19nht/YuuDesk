@@ -168,7 +168,7 @@ pub fn run(ctx: &Ctx, command: Command) -> Result<Reply, IpcError> {
         } => ctx.call(Method::VaultRemove { fence }),
         Command::Organize { all, sort_apps } => {
             let steps = if sort_apps {
-                Some(vec!["route_items".to_string()])
+                Some(vec!["sort_apps".to_string()])
             } else if all {
                 None
             } else {

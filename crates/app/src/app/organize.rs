@@ -5,18 +5,190 @@
 //! strings) through `pecofence_platform::appinfo`, files the items into the best fence, and
 //! lays the fences out on an even grid. Both `Auto-Organize Everything` and the
 //! `Auto-Sort Apps` action always take a `before-auto-organize` snapshot first, so a single
-//! `Ctrl+Z` / `snapshot restore` puts everything back.
+//! `snapshot restore` puts the layout back.
 
 use super::*;
-use pecofence_core::app_classifier::{ClassifyInput, best_fence, classify};
-use pecofence_core::auto_organize::{FenceBox, OrganizeOptions, WorkDip, arrange_geometry};
-use pecofence_ipc::Rect;
+use pecofence_core::AssignedBy;
+use pecofence_core::app_classifier::{ClassifyInput, FenceProfile, classify, destination, is_app};
+use pecofence_core::auto_organize::OrganizeOptions;
+use pecofence_core::rules::{Cond, Decision, TypeCategory};
 use pecofence_platform::shell;
 use uuid::Uuid;
 
+impl AppState {
+    fn organizer_allowed(&self, f: &pecofence_core::Fence) -> bool {
+        !f.locked
+            && f.private_box.is_none()
+            && self.on_current_desktop(f.id)
+            && f.tab_host.is_none_or(|host| {
+                self.fence(host)
+                    .is_some_and(|h| !h.locked && h.private_box.is_none())
+            })
+    }
+
+    /// A specific user rule wins. The broad first-run Programs and Documents rules
+    /// are landing places from which the organizer can refine a category.
+    fn broad_rule(&self, id: Uuid) -> bool {
+        use TypeCategory::*;
+        self.config.rules.list.iter().find(|r| r.id == id).is_some_and(|r| {
+            matches!(&r.all_of[..], [Cond::Type(types)] if types.as_slice() == [Programs,Shortcuts] || types.as_slice() == [Documents, Images, Music, Video, Archives])
+        })
+    }
+
+    pub(crate) fn organize_entries(
+        &mut self,
+        entries: &[shell::DesktopEntry],
+        apps_only: bool,
+    ) -> (usize, usize) {
+        let mut profiles = Vec::new();
+        let mut owners = HashMap::new();
+        for f in self.fences() {
+            let allowed = self.organizer_allowed(f) && f.holds_items();
+            let loose = f.kind == FenceKind::Inbox || f.is_loose_area();
+            let index = (allowed && !loose).then(|| {
+                profiles.push(FenceProfile::new(f.id, &f.title));
+                profiles.len() - 1
+            });
+            for r in &f.items {
+                owners.insert(r.item_id, (allowed, index, &r.assigned_by));
+            }
+        }
+        let mut pending = Vec::new();
+        let mut seen = HashSet::new();
+        for entry in entries {
+            if entry.is_folder || entry.origin == shell::EntryOrigin::Namespace {
+                continue;
+            }
+            let Some(id) = self.live_item_by_path(&entry.path) else {
+                continue;
+            };
+            if !seen.insert(id) {
+                continue;
+            }
+            let current = match owners.get(&id).copied() {
+                Some((false, _, _)) => continue,
+                Some((_, Some(i), AssignedBy::User)) => {
+                    let input = Self::classify_entry(entry);
+                    if is_app(&input) {
+                        profiles[i].observe(classify(&input).category);
+                    }
+                    continue;
+                }
+                Some((_, Some(i), AssignedBy::Rule(rule))) if self.broad_rule(*rule) => {
+                    Some(profiles[i].id)
+                }
+                Some((_, Some(_), _)) => continue,
+                _ => None,
+            };
+            let input = Self::classify_entry(entry);
+            let app = is_app(&input);
+            if apps_only && !app {
+                continue;
+            }
+            if entry.size == 0 && matches!(input.ext.as_str(), ".lnk" | ".url") {
+                continue;
+            }
+            let mut facts = Self::plain_facts(
+                entry,
+                self.config.items[&id].last_opened,
+                pecofence_core::now_unix(),
+            );
+            facts.shortcut_target_ext = input
+                .target
+                .as_deref()
+                .map(pecofence_core::rules::target_ext);
+            facts.shortcut_target.clone_from(&input.target);
+            let rule = match self.config.rules.evaluate(&facts) {
+                Decision::Skip
+                | Decision::Route {
+                    target: Target::Inbox,
+                    ..
+                } => continue,
+                Decision::Route {
+                    target: Target::Fence(to),
+                    rule,
+                } if !self.broad_rule(rule) => {
+                    if !profiles.iter().any(|f| f.id == to) {
+                        continue;
+                    }
+                    Some((to, AssignedBy::Rule(rule)))
+                }
+                _ => None,
+            };
+            pending.push((id, current, app, classify(&input).category, rule));
+        }
+        let mut moved = 0;
+        let mut remaining = 0;
+        for (id, current, app, category, rule) in pending {
+            let target = rule.or_else(|| {
+                destination(category, app, &profiles, current)
+                    .filter(|(_, score)| current.is_none() || *score >= 30)
+                    .map(|(to, _)| (to, AssignedBy::Migration))
+            });
+            if let Some((to, by)) = target {
+                if current != Some(to) {
+                    moved += self.assign_items(&[id], to, by);
+                }
+            } else if current.is_none() && app {
+                remaining += 1;
+            }
+        }
+        (moved, remaining)
+    }
+
+    /// Build a classifier input only after excluding protected items and fences.
+    fn classify_entry(entry: &shell::DesktopEntry) -> ClassifyInput {
+        let mut input = ClassifyInput {
+            file_name: entry.file_name.clone(),
+            ext: pecofence_core::rules::ext_of(&entry.file_name),
+            is_folder: entry.is_folder,
+            ..Default::default()
+        };
+        if !shell::is_on_fixed_drive(&entry.path) || entry.attributes & 0x1000 != 0 {
+            return input;
+        }
+        match input.ext.as_str() {
+            ".lnk" => {
+                if let Some((target, args, dir)) =
+                    pecofence_platform::appinfo::shortcut_targets(&entry.path)
+                {
+                    input.target = Some(target);
+                    input.arguments = args;
+                    input.working_dir = dir;
+                }
+            }
+            ".url" | ".website" => input.target = shell::url_shortcut_target(&entry.path),
+            _ => {}
+        }
+        let exe = if input.ext == ".exe" {
+            Some(entry.path.as_path())
+        } else {
+            input
+                .target
+                .as_deref()
+                .filter(|s| s.to_ascii_lowercase().ends_with(".exe"))
+                .map(std::path::Path::new)
+        };
+        if let Some(path) = exe.filter(|p| p.is_absolute() && shell::is_on_fixed_drive(p)) {
+            (
+                input.company,
+                input.product,
+                input.description,
+                input.original_filename,
+            ) = pecofence_platform::appinfo::pe_version_strings(path);
+            input.install_path = Some(
+                pecofence_platform::appinfo::install_dir_of(path)
+                    .display()
+                    .to_string(),
+            );
+        }
+        input
+    }
+}
+
 impl App {
     /// The widget/tool fences (note, clock, script; a smart fence) gathered by `arrange_widgets`.
-    fn organize_widget_ids(&self) -> HashSet<FenceId> {
+    pub(super) fn organize_widget_ids(&self) -> HashSet<FenceId> {
         self.state
             .fences()
             .iter()
@@ -25,141 +197,22 @@ impl App {
             .collect()
     }
 
-    /// The counts `fit_dimensions` needs: how many icons each fence shows (a widget and a
-    /// folder portal show none).
-    fn organize_item_counts(&self) -> Vec<(FenceId, usize)> {
-        self.state
-            .fences()
-            .iter()
-            .filter(|f| f.holds_items())
-            .map(|f| (f.id, self.state.own_item_count(f)))
-            .collect()
-    }
-
-    /// Builds a classifier input for one desktop entry from the real Windows layers.
-    fn classify_entry(&self, entry: &shell::DesktopEntry) -> ClassifyInput {
-        let mut input = ClassifyInput {
-            file_name: entry.file_name.clone(),
-            ext: pecofence_core::rules::ext_of(&entry.file_name),
-            is_folder: entry.is_folder,
-            ..Default::default()
-        };
-        if entry.is_folder {
-            return input;
-        }
-        let lower = entry.file_name.to_lowercase();
-        if lower.ends_with(".lnk") {
-            if let Some((target, arguments, working_dir)) =
-                pecofence_platform::appinfo::shortcut_targets(&entry.path)
-            {
-                input.target = Some(target.clone());
-                input.arguments = arguments;
-                input.working_dir = working_dir.clone();
-                // Layers 2 and 3: the target's PE strings and its folder tree.
-                let target_path = std::path::Path::new(&target);
-                if target_path.is_file() {
-                    let (company, product, description, original) =
-                        pecofence_platform::appinfo::pe_version_strings(target_path);
-                    input.company = company;
-                    input.product = product;
-                    input.description = description;
-                    input.original_filename = original;
-                    input.install_path = Some(
-                        pecofence_platform::appinfo::install_dir_of(target_path)
-                            .display()
-                            .to_string(),
-                    );
-                }
-            }
-        } else if lower.ends_with(".url") {
-            input.target = shell::url_shortcut_target(&entry.path);
-        } else {
-            // A plain program: read its PE version strings and install folder directly.
-            if lower.ends_with(".exe") {
-                let (company, product, description, original) =
-                    pecofence_platform::appinfo::pe_version_strings(&entry.path);
-                input.company = company;
-                input.product = product;
-                input.description = description;
-                input.original_filename = original;
-                input.install_path = Some(
-                    pecofence_platform::appinfo::install_dir_of(&entry.path)
-                        .display()
-                        .to_string(),
-                );
-            }
-        }
-        input
-    }
-
-    /// `route_items`: file every desktop item outside the fences into the best matching fence
-    /// by the deep classifier. Items the user filed by hand stay put, as do items whose best
-    /// fence is the one they are already in. Returns how many moved.
-    fn organize_route_items(&mut self) -> usize {
-        let entries = shell::enumerate_desktop();
-        let inbox = self.state.inbox_id();
-        // Candidate fences and their titles, for the title matcher.
-        let candidates: Vec<(FenceId, String)> = self
-            .state
-            .fences()
-            .iter()
-            .filter(|f| f.holds_items())
-            .map(|f| (f.id, f.title.clone()))
-            .collect();
-        if candidates.is_empty() {
-            return 0;
-        }
-        let mut by_fence: std::collections::HashMap<FenceId, Vec<ItemId>> =
-            std::collections::HashMap::new();
-        for entry in &entries {
-            if entry.origin == shell::EntryOrigin::Namespace {
-                continue;
-            }
-            let Some(id) = self.state.item_id_at_path(&entry.path.to_string_lossy()) else {
-                continue;
-            };
-            // The fence it is in now (and whether the user put it there by hand).
-            let current = self.state.fences().iter().find(|f| f.contains_item(id));
-            if let Some(f) = current
-                && f.items
-                    .iter()
-                    .any(|r| r.item_id == id && r.assigned_by == pecofence_core::AssignedBy::User)
-            {
-                continue;
-            }
-            let input = self.classify_entry(entry);
-            let classification = classify(&input);
-            let Some((to, _hits)) = best_fence(classification.category, candidates.clone()) else {
-                continue;
-            };
-            if current.map(|f| f.id) == Some(to) || Some(to) == inbox {
-                continue;
-            }
-            by_fence.entry(to).or_default().push(id);
-        }
-        let mut moved = 0;
-        for (to, ids) in by_fence {
-            if self.state.move_target_folder(to).is_some() {
-                continue; // portals show a folder, never desktop membership
-            }
-            moved += self.state.move_items(&ids, to);
-        }
-        if moved > 0 {
-            self.refresh_all();
-        }
-        moved
-    }
-
     /// `sort_contents`: order each app fence's icons (folders first, then by the sort mode it
     /// already has; a fence set to manual gets name order so a fresh sort is visible).
-    fn organize_sort_contents(&mut self) {
+    fn organize_sort_contents(&mut self) -> usize {
         let ids: Vec<FenceId> = self
             .state
             .fences()
             .iter()
-            .filter(|f| f.holds_items() && f.tool.is_none() && f.smart.is_none())
+            .filter(|f| {
+                f.holds_items()
+                    && self.state.organizer_allowed(f)
+                    && !f.is_loose_area()
+                    && (f.view.sort == SortMode::Manual || !f.view.folders_first)
+            })
             .map(|f| f.id)
             .collect();
+        let n = ids.len();
         for id in ids {
             let sort = self
                 .state
@@ -177,82 +230,7 @@ impl App {
             }
             self.refresh_fence(id);
         }
-        self.schedule_save();
-    }
-
-    /// `fit_dimensions` + `align_grid` + `arrange_widgets`: recompute the boxes of every fence on
-    /// one monitor and apply them. Fences stay on their monitor; the inbox (when arranged like
-    /// the desktop) and hosted tabs are left alone.
-    fn organize_layout(&mut self, opts: &OrganizeOptions) {
-        // Fences we may move: their own window, not the loose inbox, not a tab.
-        let movable: Vec<FenceId> = self
-            .state
-            .fences()
-            .iter()
-            .filter(|f| f.tab_host.is_none() && !f.is_loose_area())
-            .map(|f| f.id)
-            .collect();
-        if movable.is_empty() {
-            return;
-        }
-        // Group by monitor: each monitor's work area is its own grid.
-        let mut monitors: std::collections::HashMap<String, Vec<FenceId>> =
-            std::collections::HashMap::new();
-        for id in &movable {
-            if let Some(f) = self.state.fence(*id) {
-                monitors
-                    .entry(f.geometry.monitor.clone())
-                    .or_default()
-                    .push(*id);
-            }
-        }
-        let widgets = self.organize_widget_ids();
-        let counts = self.organize_item_counts();
-        let gap_dip = self.state.config.settings.snapping.gap_px as f32;
-        for (monitor, ids) in monitors {
-            let Some(work) = self
-                .state
-                .work_areas
-                .iter()
-                .find(|w| w.device_path == monitor)
-                .cloned()
-            else {
-                continue;
-            };
-            let work_dip = WorkDip::new(work.width_dip(), work.height_dip());
-            let scale = work.scale();
-            let mut boxes: Vec<FenceBox> = ids
-                .iter()
-                .filter_map(|id| {
-                    let f = self.state.fence(*id)?;
-                    Some(FenceBox {
-                        id: *id,
-                        x: f.geometry.x,
-                        y: f.geometry.y,
-                        w: f.geometry.w,
-                        h: f.geometry.h,
-                    })
-                })
-                .collect();
-            let icon_size = boxes
-                .iter()
-                .filter_map(|b| self.state.fence(b.id).map(|f| f.view.icon_size as f32))
-                .fold(48.0, f32::max);
-            // `fit` computes in DIP; `arrange_geometry` too.
-            arrange_geometry(
-                &mut boxes, &counts, &widgets, icon_size, opts, work_dip, gap_dip,
-            );
-            // Apply each box, in device px, through the same path the CLI's `fence setBounds` uses.
-            for b in &boxes {
-                let rect = Rect {
-                    x: work.left + (b.x * scale).round() as i32,
-                    y: work.top + (b.y * scale).round() as i32,
-                    w: (b.w * scale).round() as i32,
-                    h: (b.h * scale).round() as i32,
-                };
-                let _ = self.set_bounds_from_cli(&b.id.to_string(), rect, false);
-            }
-        }
+        n
     }
 
     /// `compact_secondary`: roll up the secondary/transient fences (`Downloads & Temp` and the
@@ -263,7 +241,11 @@ impl App {
             .fences()
             .iter()
             .filter(|f| {
-                if f.tab_host.is_some() || f.is_loose_area() || f.rolled_up {
+                if f.tab_host.is_some()
+                    || f.is_loose_area()
+                    || f.rolled_up
+                    || !self.state.organizer_allowed(f)
+                {
                     return false;
                 }
                 let t = f.title.to_lowercase();
@@ -284,17 +266,27 @@ impl App {
     /// Runs the organizer for the ticked steps. Always saves a `before-auto-organize` snapshot
     /// first (the way back). Returns what changed for the CLI reply.
     pub(super) fn run_organize(&mut self, opts: OrganizeOptions) -> serde_json::Value {
-        let snapshot = self.auto_snapshot_named("before-auto-organize");
-        let mut routed = 0;
+        let Some(snapshot) = self.auto_snapshot_named("before-auto-organize") else {
+            return serde_json::json!({"error":"snapshot", "changed":false});
+        };
+        let mut arranged = 0;
+        let (mut routed, mut remaining) = (0, 0);
+        let mut sorted = 0;
+        let mut discovered = 0;
         let mut rolled = 0;
         if opts.route_items {
-            routed = self.organize_route_items();
+            let (report, entries) = self.sync_with_listing("organize");
+            discovered = report.added;
+            (routed, remaining) = self.state.organize_entries(&entries, opts.apps_only);
+            if report.changed() || routed > 0 {
+                self.refresh_all();
+            }
         }
         if opts.sort_contents {
-            self.organize_sort_contents();
+            sorted = self.organize_sort_contents();
         }
         if opts.fit_dimensions || opts.align_grid || opts.arrange_widgets {
-            self.organize_layout(&opts);
+            arranged = self.organize_layout(&opts);
         }
         if opts.compact_secondary {
             rolled = self.state.fences().iter().filter(|f| f.rolled_up).count();
@@ -305,14 +297,20 @@ impl App {
         self.push_settings_state();
         serde_json::json!({
             "routed": routed,
+            "sorted": sorted,
+            "looseApps": remaining,
+            "discovered": discovered,
             "compact": rolled,
-            "snapshotId": snapshot.map(|id| id.to_string()),
+            "arranged": arranged,
+            "snapshotId": snapshot.to_string(),
         })
     }
 
-    /// A user-visible snapshot under `name` (not pruned like the `auto-cli-*` ones), keeping the
-    /// newest few, or `None` when the list is full of the user's own snapshots.
-    fn auto_snapshot_named(&mut self, name: &str) -> Option<Uuid> {
+    /// Rotate automatic snapshots only. Never evict a user snapshot to make room.
+    pub(super) fn auto_snapshot_named(&mut self, name: &str) -> Option<Uuid> {
+        if self.state.locked_config.is_some() {
+            return None;
+        }
         if !super::settings::snapshot_room(&mut self.state.config.snapshots, None) {
             self.ipc_warnings.push(
                 "snapshot list is full of snapshots you saved; no automatic snapshot taken"

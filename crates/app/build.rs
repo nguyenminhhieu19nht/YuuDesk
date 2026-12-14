@@ -166,7 +166,7 @@ BEGIN
   BEGIN
     BLOCK "040904b0"
     BEGIN
-      VALUE "CompanyName", "Dayuan Jiang"
+      VALUE "CompanyName", "YuuDesk contributors"
       VALUE "FileDescription", "{description}"
       VALUE "FileVersion", "{version}"
       VALUE "InternalName", "{name}"

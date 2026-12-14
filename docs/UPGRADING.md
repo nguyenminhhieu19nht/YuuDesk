@@ -1,6 +1,8 @@
-# Upgrading to PecoFence
+# Upgrading to YuuDesk
 
-PecoFence is the new name of this project. The executable is now `pecofence.exe`,
+Save a named layout snapshot and export your configuration before upgrading. Exit the older app and unpack the new ZIP into a separate folder. To keep a portable profile, copy the old `config` directory into the new folder while both apps are closed and launch with `--portable`. Keep the old folder for rollback. [Previous source](https://github.com/nguyenminhhieu19nht/YuuDesk/tree/v1.0.1-beta)
+
+YuuDesk keeps the original PecoFence binary names for compatibility. The executable is `pecofence.exe`,
 with `pecofence-watchdog.exe` and `pecofence-shell.exe` beside it.
 
 ## Existing installations

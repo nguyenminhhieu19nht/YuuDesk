@@ -39,7 +39,7 @@ function CardText($name) {
   Log "card: the window's own picture has no text; the screen is read"
   $r = Rect $n; return (OcrText $r.L $r.T ($r.R - $r.L) ($r.B - $r.T) "$name-screen")
 }
-function ZipHits() { return @(Get-Content "$PfRun\feed.log" -ErrorAction SilentlyContinue | Where-Object { $_ -match 'portable\.zip' }).Count }
+function ZipHits() { return @(Get-Content "$PfRun\feed.log" -ErrorAction SilentlyContinue | Where-Object { $_ -match 'YuuDesk-.*-x64\.zip' }).Count }
 function AppPid() { $p = @(Get-Process pecofence -ErrorAction SilentlyContinue); if ($p.Count -eq 1) { return $p[0].Id }; return "$($p.Count) processes" }
 # The program's files with their hashes (the configuration and the update's own folders left out).
 function Hashes() {
@@ -68,7 +68,7 @@ function Again([string]$Mode = 'ok', [string]$Zip = '', [int]$Confirm = 12000) {
   Remove-Item -LiteralPath "$PfApp\config\notices.json" -ErrorAction SilentlyContinue
   if (-not $Zip) { $Zip = $script:NextZip }
   Set-Content "$PfRun\feed-zip.txt" "$Mode $Zip"
-  $env:PECOFENCE_UPDATE_URL = 'http://127.0.0.1:8721/repos/DayuanJiang/PecoFence/releases/latest'
+  $env:PECOFENCE_UPDATE_URL = 'http://127.0.0.1:8721/repos/nguyenminhhieu19nht/YuuDesk/releases'
   # The first check 4 s after the start; the new version is confirmed after $Confirm ms.
   $env:PECOFENCE_TEST_UPDATE_MS = "4000,600000,600000,600000,$Confirm"
   $env:PECOFENCE_WEBVIEW_ARGS = '--remote-debugging-port=9352'
@@ -115,7 +115,7 @@ function CheckUntouched([string]$what, [string]$reason, [switch]$NoCard) {
 
 Case 'setup'
 CloseWindows
-$v = [version]((& "$PfBin\pecofence-cli.exe" describe 2>$null | Out-String) | ConvertFrom-Json).cli
+$v = [version](((& "$PfBin\pecofence-cli.exe" describe 2>$null | Out-String) | ConvertFrom-Json).cli -replace '[-+].*$','')
 $script:Next = "$($v.Major).$($v.Minor).$($v.Build + 1)"
 $script:NextRe = [regex]::Escape($script:Next)
 # The next version's zip: a second build when the run brought one, else this build again.
@@ -175,9 +175,9 @@ Check 'a notification says that the new version downloads' ($toast -match 'Downl
 # and with a second build other bytes than before.
 $placed = "$(Since 'update: the new files are in place')"
 $files = @(Get-ChildItem "$PfRun\zip\next" -Recurse -File).Count - 1
-$same = @('pecofence.exe', 'pecofence-watchdog.exe', 'pecofence-shell.exe', 'pecofence-cli.exe', 'WebView2Loader.dll' | Where-Object { (Get-FileHash "$PfApp\$_").Hash -eq (Get-FileHash "$PfRun\zip\next\$_").Hash })
+$same = @('pecofence.exe', 'pecofence-watchdog.exe', 'pecofence-shell.exe', 'pecofence-cli.exe', 'pecofence-plugin-check.exe', 'WebView2Loader.dll' | Where-Object { (Get-FileHash "$PfApp\$_").Hash -eq (Get-FileHash "$PfRun\zip\next\$_").Hash })
 $changed = (Hashes) -ne $script:Before -and (-not $script:NextBuild -or (Get-FileHash "$PfApp\pecofence.exe").Hash -ne (Get-FileHash "$PfBin\pecofence.exe").Hash)
-Check 'the exe, the watchdog, the shell helper, the CLI and the loader are the zip''s files, and its other files are there' ($placed -match "files=$files$" -and $same.Count -eq 5 -and $changed -and (IsNext) -and "$(Get-Content "$PfApp\docs\new.md")" -eq 'a file in a folder') "$placed | the zip's bytes: $($same -join ', ') | README: $(Get-Content "$PfApp\README.md")"
+Check 'all six binaries match the zip and its other files are there' ($placed -match "files=$files$" -and $same.Count -eq 6 -and $changed -and (IsNext) -and "$(Get-Content "$PfApp\docs\new.md")" -eq 'a file in a folder') "$placed | the zip's bytes: $($same -join ', ') | README: $(Get-Content "$PfApp\README.md")"
 # The old process lets go of the command line's pipe and of its hotkeys before it starts the new version: a new
 # version that found the pipe taken ran without the command line (once in a run of this file, 2026-12-07).
 $taken = @(Since 'pipe name unavailable|peek hotkey taken|no peek hotkey combination')

@@ -26,107 +26,143 @@
   __DESIGN_TOKENS__
 
   html, body { height: 100%; overflow: hidden; }
-  body { background: transparent; }
+  :root {
+    --radius-card: 19px; --radius-control: 11px;
+    --muted: #c7d3e7; --plate: #19274199; --top: #324f85; --base: #101a31; --end: #433455;
+    --tile: #ffffff10; --edge: #ffffff20; --pill: #ffffff17;
+    --blue: #0d6bea; --green: #087a67; --purple: #7250d2; --orange: #bd4e11;
+  }
+  :root.light {
+    --muted: #44536d; --plate: #ffffff93; --top: #b6d6ff; --base: #e1ebfb; --end: #e7d7fa;
+    --tile: #ffffff85; --edge: #ffffffbe; --pill: #233d6810;
+  }
+  [hidden] { display: none !important; }
+  button, select { color: inherit; font: inherit; border: 0; padding: 0; background: transparent; cursor: pointer; }
+  button:disabled { opacity: .54; cursor: default; }
+  button { transition: transform var(--fast) var(--spring), background-color var(--fast), box-shadow var(--fast); }
+  button:active:not(:disabled, .switch) { transform: scale(.97); }
+  button, .panel, .meta { overflow-wrap: anywhere; }
   :root:not(.shown) body > * { opacity: 0; }
   /* The host state lands after the first style pass; switches must not slide into it. */
   :root:not(.ready) *, :root:not(.ready) *::before, :root:not(.ready) *::after { transition: none !important; }
 
-  .icon { width: 20px; height: 20px; flex: none; }
+  .icon { width: 19px; height: 19px; flex: none; }
   .icon.sm { width: 16px; height: 16px; }
-
-  /* The window: one column of panels over the tray, a header and a footer pinned. */
+  .line { display: flex; align-items: center; gap: 9px; }
+  .fill { flex: 1; min-width: 0; }
+  .meta, .hint { font: 12px/16px var(--font-ui); color: var(--muted); }
+  .title, .panel .t { font: 600 13px/18px var(--font-ui); }
+  .plate {
+    border: 1px solid var(--edge); border-radius: var(--radius-card); background-color: var(--plate);
+    box-shadow: inset 0 1px #ffffff10, 0 4px 9px #101c380c;
+  }
+  .disc { width: 34px; height: 34px; border-radius: 50%; flex: none; display: grid; place-items: center; color: white; background: var(--blue); }
+  /* One soft backdrop, rather than a blur/compositing layer per scrolling row. */
   .hub {
     height: 100%;
     display: grid;
-    grid-template-rows: auto minmax(0, 1fr) auto;
-    gap: 12px;
-    padding: 14px 14px 12px;
-    border-radius: var(--radius-card);
+    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 15px;
+    background: radial-gradient(115% 68% at 0 0, var(--top), transparent),
+                radial-gradient(110% 75% at 100% 100%, var(--end), transparent), var(--base);
+    box-shadow: inset 0 0 0 1px var(--edge);
     overflow: hidden;
   }
-  .hub-head { display: flex; align-items: center; gap: 10px; padding: 2px 4px 0; -webkit-app-region: drag; }
-  .hub-head .mark { width: 26px; height: 26px; flex: none; color: var(--accent); }
-  .hub-head .name { font: 600 16px/20px var(--font-display); letter-spacing: 0.2px; }
-  .hub-head .where { font: 500 11px/14px var(--font-ui); color: var(--text3); }
-  .hub-head .spacer { flex: 1; }
+  .hub-head { -webkit-app-region: drag; padding: 1px 2px; }
+  .mark { width: 38px; height: 38px; border-radius: 13px; background: linear-gradient(145deg,#38adff,#3067f3 76%); box-shadow: inset 0 1px 2px #ffffff72,0 3px 9px #13295833; }
+  .name { font: 650 17px/22px var(--font-display); letter-spacing: -.25px; }
   .hub-head button { -webkit-app-region: no-drag; }
-  .icon-btn {
-    width: 30px; height: 30px; padding: 0;
-    display: grid; place-items: center;
-    border: 0; border-radius: var(--radius-control);
-    background: transparent; color: var(--text2); cursor: pointer;
-    transition: background-color var(--faster) linear, color var(--faster) linear;
+  .icon-btn { width: 31px; height: 31px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--pill); }
+  .icon-btn[aria-pressed=true] { color: white; background: var(--blue); }
+  .find { padding: 0 12px; border-radius: 99px; color: var(--muted); }
+  .find:focus-within { box-shadow: 0 0 0 2px var(--accent); }
+  .find input { border: 0; background: transparent; color: var(--text); font: 13px/19px var(--font-ui); outline: 0; padding: 9px 0; user-select: text; }
+  .find input::placeholder { color: var(--muted); }
+  kbd { font: 600 11px/16px var(--font-ui); padding: 1px 6px; border-radius: 6px; background: var(--pill); white-space: nowrap; }
+  .segments { display: grid; grid-template-columns: repeat(3, 1fr); border-radius: 13px; padding: 3px; gap: 3px; background: #08152d22; }
+  .segments button { border-radius: 10px; padding: 6px 3px; font: 600 13px/18px var(--font-ui); }
+  .segments button[aria-pressed=true] { background: var(--tile); box-shadow: inset 0 0 0 1px var(--edge),0 2px 6px #0001; }
+  .scroller { overflow-y: auto; overflow-x: hidden; margin: -4px -6px; padding: 4px 6px; scrollbar-width: thin; scrollbar-color: var(--stroke) transparent; }
+  .stack { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
+  #overview { min-height: 100%; }
+  .summary { display: grid; grid-template-columns: auto repeat(3, minmax(0,1fr)); align-items: center; padding: 13px; }
+  .ring { display: grid; place-items: center; width: 66px; height: 66px; position: relative; font: 650 16px/1 var(--font-display); }
+  .ring svg { position: absolute; inset: 0; width: 100%; transform: rotate(-90deg); fill: none; stroke: var(--pill); stroke-width: 6px; }
+  #progress { stroke: var(--accent); stroke-linecap: round; transition: stroke-dasharray var(--slow) var(--decelerate); }
+  .stat { text-align: center; font: 650 23px/30px var(--font-display); font-variant-numeric: tabular-nums; }
+  .stat + .stat { border-left: 1px solid var(--edge); }
+  .stat span { display: block; font-weight: 500; }
+  .tiles, .pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 9px; }
+  .tile { padding: 12px; text-align: left; gap: 8px; background: var(--tile); }
+  .tile:first-child { background: linear-gradient(125deg,#1375ee,#2654d6); color: white; }
+  .tile:first-child .disc { background: #ffffff2b; }
+  .tile:nth-child(2) .disc, [data-tier=essential] .disc { background: var(--green); }
+  .tile:nth-child(3) .disc, [data-tier=advanced] .disc, .history { background: var(--purple); }
+  .tile:nth-child(4) .disc, [data-tier=premium] .disc { background: var(--orange); }
+  .pad { padding: 12px 14px; }
+  .pair { margin-top: 11px; }
+  .button, select { padding: 6px 10px; font: 600 12px/17px var(--font-ui); background: var(--pill); border: 1px solid var(--stroke); border-radius: var(--radius-control); }
+  .button.primary { background: var(--blue); color: white; }
+  .button.primary:hover { background: #085ccf; }
+  .vault-link { width: 100%; text-align: left; }
+  .vault-link .disc { background: var(--pill); color: var(--muted); }
+  .vault-link[data-status=locked] .disc { background: var(--green); color: white; }
+  .vault-link[data-status=open] .disc { background: var(--orange); color: white; }
+  .panel + .panel, .fence + .fence { border-top: 1px solid var(--stroke); }
+  .panel, .fence { padding: 12px; }
+  .fence { width: 100%; text-align: left; }
+  .fence .title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .fence .disc { background: var(--pill); color: var(--text); }
+  .fence:first-child { border-radius: 18px 18px 0 0; }
+  .fence:last-child { border-radius: 0 0 18px 18px; }
+  .section { margin: 4px 4px 7px; font: 600 13px/18px var(--font-ui); color: var(--muted); }
+  .section .meta { margin-left: auto; }
+  .panel .disc { width: 30px; height: 30px; border-radius: 10px; }
+  .panel .button { max-width: 39%; }
+  .hint { margin-top: 4px; }
+  .drawer p { margin: 9px 0 1px; font: 13px/19px var(--font-ui); }
+  .info-btn { height: 24px; width: 24px; border-color: var(--edge); color: var(--text); }
+  .info-btn[aria-expanded=true] { background: var(--blue); color: white; }
+  .switch { background: var(--stroke); }
+  .switch[aria-checked=true] { background: #16865d; }
+  .switch[aria-checked=true]::after { background: white; }
+  .panel select { display: block; max-width: 100%; margin-top: 8px; }
+  .panel option { background: var(--card-solid); }
+  #vaultControls { margin-top: 10px; }
+  #vaultControls select { margin: 0; }
+  #empty { padding: 24px 14px; text-align: center; }
+  .hub-foot { margin: 0; }
+  .hub-foot .button { justify-content: center; padding: 10px 6px; gap: 6px; font-size: 13px; border-radius: 14px; }
+  button:not(:disabled, .switch):hover { box-shadow: inset 0 0 0 100vmax var(--control-hover), inset 0 0 0 1px var(--edge); }
+  :root.light button:not(:disabled, .switch):hover { box-shadow: inset 0 0 0 100vmax #1651af12, inset 0 0 0 1px #1651af22; }
+  dialog { width: min(90%,350px); padding: 19px; border-radius: 21px; border: 1px solid var(--edge); background: var(--card-solid); color: var(--text); box-shadow: var(--glass-shadow); }
+  dialog::backdrop { background: #08112887; backdrop-filter: blur(6px); }
+  dialog .line { justify-content: space-between; }
+  dialog .line + .line { margin-top: 9px; }
+  dialog h2 { margin: 0; font: 600 17px/22px var(--font-display); }
+  dialog p { font-size: 13px; }
+  @media (max-width: 370px) {
+    .hub { padding: 10px; }
+    .hub-head { gap: 6px; }
+    .ring { width: 52px; height: 52px; font-size: 14px; }
+    .tile, .panel, .summary { padding: 9px; }
+    .tile .disc { width: 28px; height: 28px; }
+    .tile { gap: 6px; }
+    .panel .disc, .hub-foot svg { display: none; }
   }
-  .icon-btn:hover { background: var(--control-hover); color: var(--text); }
-  .icon-btn:active { background: var(--control-pressed); }
-
-  /* The search filters features; the sections follow it. */
-  .find { display: flex; align-items: center; gap: 8px; padding: 0 10px 0 10px; border-radius: var(--radius-pill); min-height: 34px; }
-  .find .icon { color: var(--text3); width: 16px; height: 16px; }
-  .find input {
-    flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text);
-    font: 13px/18px var(--font-ui); outline: 0; padding: 6px 0;
-    user-select: text;
+  @media (max-height: 550px) {
+    .hub { gap: 7px; padding-block: 9px; }
+    .hub-foot .button { padding-block: 6px; }
   }
-  .find input::placeholder { color: var(--text3); }
-  .find.empty { display: none; }
-
-  /* Scrolling column of panels. */
-  .scroller { overflow-y: auto; overflow-x: hidden; padding: 2px 4px 2px 2px; scrollbar-width: thin; scrollbar-color: var(--stroke) transparent; }
-  .scroller::-webkit-scrollbar { width: 8px; }
-  .scroller::-webkit-scrollbar-thumb { background: var(--stroke); border-radius: 8px; }
-
-  .tier { margin: 0 0 12px; }
-  .tier-head { display: flex; align-items: baseline; gap: 8px; padding: 4px 4px 8px; }
-  .tier-head .n { font: 600 12px/16px var(--font-display); color: var(--accent); }
-  .tier-head .t { font: 600 12px/16px var(--font-display); color: var(--text3); letter-spacing: 0.6px; text-transform: uppercase; }
-  .tier-head .badge { margin-left: auto; font: 600 10px/14px var(--font-ui); color: var(--on-accent); background: var(--accent); border-radius: var(--radius-pill); padding: 1px 8px; }
-
-  .panel { display: flex; flex-direction: column; overflow: hidden; margin-bottom: 8px; }
-  .panel .row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; min-height: 44px; }
-  .panel .row + .row, .panel .drawer { border-top: 1px solid var(--line); }
-  .panel .glyph { color: var(--text2); }
-  .panel .label { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; }
-  .panel .label .t { font: 500 13px/18px var(--font-ui); }
-  .panel .label .hint { font: 11px/15px var(--font-ui); color: var(--text3); margin-top: 1px; }
-  .panel .row .value { font: 12px/16px var(--font-ui); color: var(--text3); }
-  .panel .row.hidden, .tier.hidden { display: none; }
-
-  /* The two details a feature answers with: what it does, and how to use it. */
-  .drawer { padding: 0 12px; }
-  .drawer.open { padding: 10px 12px 12px; }
-  .drawer h4 { margin: 0 0 4px; font: 600 11px/15px var(--font-ui); color: var(--text3); letter-spacing: 0.4px; text-transform: uppercase; }
-  .drawer p { margin: 0 0 10px; font: 12px/18px var(--font-ui); color: var(--text2); }
-  .drawer p:last-child { margin-bottom: 0; }
-  .drawer kbd {
-    font: 600 10px/14px var(--font-mono); padding: 1px 5px; border-radius: 4px;
-    background: var(--control); border: 1px solid var(--stroke);
-  }
-  .drawer .more { margin-top: 2px; }
-
-  /* A select or an action inside a row keeps the row's height. */
-  .panel select {
-    appearance: none; -webkit-appearance: none;
-    font: 500 12px/16px var(--font-ui); color: var(--text);
-    background: var(--control); border: 1px solid var(--stroke); border-radius: var(--radius-control);
-    padding: 5px 26px 5px 10px; cursor: pointer;
-    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 12 12'><path d='m2.5 4.25 3.5 3.5 3.5-3.5' fill='none' stroke='%23cfcfcf' stroke-width='1.4' stroke-linecap='round'/></svg>");
-    background-repeat: no-repeat; background-position: right 8px center;
-    transition: background-color var(--faster) linear, border-color var(--faster) linear;
-  }
-  :root.light .panel select { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 12 12'><path d='m2.5 4.25 3.5 3.5 3.5-3.5' fill='none' stroke='%235d5d5d' stroke-width='1.4' stroke-linecap='round'/></svg>"); color: var(--text); }
-  .panel select:hover { background-color: var(--control-hover); }
-
-  /* The footer: the two ways out and the shortcut's state. */
-  .hub-foot { display: flex; align-items: center; gap: 8px; padding: 10px 4px 0; }
-  .hub-foot .note { flex: 1; min-width: 0; font: 11px/15px var(--font-ui); color: var(--text3); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   /* The card that says a switch changed something the page could not draw. */
   .toast {
     position: absolute; left: 14px; right: 14px; bottom: 64px;
     padding: 10px 12px; border-radius: var(--radius-card);
     background: var(--card-solid); color: var(--text); border: 1px solid var(--stroke);
-    box-shadow: var(--glass-shadow); font: 12px/18px var(--font-ui);
+    box-shadow: var(--glass-shadow); font: 13px/18px var(--font-ui); overflow-wrap: anywhere;
     opacity: 0; transform: translateY(8px); pointer-events: none;
     transition: opacity var(--fast) linear, transform var(--fast) var(--decelerate);
   }
@@ -134,40 +170,87 @@
   .toast.error { color: var(--error); }
 
   ::selection { background: var(--accent); color: var(--on-accent); }
-  :focus-visible { outline: 2px solid var(--text); outline-offset: 1px; border-radius: 4px; }
+  :focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
 </style>
 </head>
 <body>
 __ICONS_SVG__
-<div class="hub hub-canvas" id="hub">
-  <header class="hub-head">
-    <svg class="icon mark"><use href="#i-grid"/></svg>
-    <div>
+<div class="hub" id="hub">
+  <header class="hub-head line">
+    <span class="disc mark"><svg class="icon"><use href="#i-grid"/></svg></span>
+    <div class="fill">
       <div class="name" data-i18n="YuuDesk 快捷面板">YuuDesk 快捷面板</div>
-      <div class="where" id="where"></div>
+      <div class="meta" id="note"></div>
     </div>
-    <span class="spacer"></span>
-    <button type="button" class="icon-btn" id="pin" title="Ghim lối tắt ra Desktop" data-i18n-title="把快捷方式固定到桌面">
-      <svg class="icon sm"><use href="#i-jump"/></svg>
+    <button class="icon-btn" id="keys" title="面板快捷键" aria-haspopup="dialog"><svg class="icon sm"><use href="#i-key"/></svg></button>
+    <button class="icon-btn" id="refresh" title="刷新面板 (F5)"><svg class="icon sm"><use href="#i-history"/></svg></button>
+    <button class="icon-btn" id="pin" title="把快捷方式固定到桌面" data-action="desktopShortcut">
+      <svg class="icon sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="1.8"><path d="m14 3 7 7-3 1-5 5v4l-9-9h4l5-5zM9 15l-6 6"/></svg>
     </button>
-    <button type="button" class="icon-btn" id="close" title="Đóng" data-i18n-title="关闭">
+    <button class="icon-btn" id="close" title="关闭">
       <svg class="icon sm"><use href="#i-close"/></svg>
     </button>
   </header>
-
-  <label class="find glass" id="findBox">
-    <svg class="icon"><use href="#i-search"/></svg>
-    <input type="search" id="find" autocomplete="off" spellcheck="false" placeholder="Tìm một tính năng" data-i18n-placeholder="查找一项功能">
+  <label class="find plate line">
+    <svg class="icon sm"><use href="#i-search"/></svg>
+    <input class="fill" type="search" id="find" autocomplete="off" spellcheck="false" placeholder="搜索栅栏和功能" aria-label="搜索栅栏和功能" aria-keyshortcuts="Control+K Control+F">
+    <kbd>Ctrl K</kbd>
   </label>
-
-  <div class="scroller" id="scroller"></div>
-
-  <footer class="hub-foot">
-    <button type="button" class="button primary" id="openSettings" data-i18n="所有设置">所有设置</button>
-    <button type="button" class="button" id="openPeek" data-i18n="速览所有栅栏">速览所有栅栏</button>
-    <span class="note" id="note"></span>
+  <nav class="segments">
+    <button data-view="home" aria-pressed="true" aria-keyshortcuts="Alt+1">概览</button>
+    <button data-view="list" aria-pressed="false" aria-keyshortcuts="Alt+2">栅栏</button>
+    <button data-view="tools" aria-pressed="false" aria-keyshortcuts="Alt+3">控制项</button>
+  </nav>
+  <main class="scroller" id="scroller">
+    <div class="stack" id="overview">
+      <button class="plate summary" data-view="list" title="仅统计普通桌面图标，不含保险箱。点击查看栅栏。">
+        <span class="ring"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="28"/><circle id="progress" cx="32" cy="32" r="28" pathLength="100" stroke-dasharray="0 100"/></svg><span id="percent"></span></span>
+        <span class="stat"><b id="grouped"></b><span class="meta">已归类</span></span>
+        <span class="stat"><b id="loose"></b><span class="meta">待归类</span></span>
+        <span class="stat"><b id="total"></b><span class="meta">栅栏</span></span>
+      </button>
+      <div class="tiles" id="tiles"></div>
+      <section class="plate pad">
+        <div class="line">
+          <span class="disc history"><svg class="icon"><use href="#i-history"/></svg></span>
+          <div class="fill"><div class="title">布局快照</div><div class="meta" id="latest"></div></div>
+          <button class="icon-btn" data-action="backup" title="布局与备份"><svg class="icon sm"><use href="#i-jump"/></svg></button>
+        </div>
+        <div class="pair"><button class="button" data-action="saveSnapshot">保存快照</button><button class="button" id="restore" aria-haspopup="dialog" disabled>恢复最近布局</button></div>
+      </section>
+      <button class="vault-link plate pad line" id="security">
+        <span class="disc"><svg class="icon"><use href="#i-lock"/></svg></span>
+        <span class="fill"><span class="title">私人保险箱</span><br><span class="meta" id="securityText"></span></span>
+        <svg class="icon sm"><use href="#i-jump"/></svg>
+      </button>
+    </div>
+    <section id="directory" hidden>
+      <h2 class="section line"><span>栅栏</span><span class="meta" id="scope"></span></h2>
+      <div class="plate" id="fences"></div>
+    </section>
+    <div id="controls" class="stack" hidden></div>
+    <div id="empty" class="plate meta" role="status" hidden></div>
+  </main>
+  <footer class="hub-foot pair">
+    <button class="button line" id="openSettings" data-action="openSettings"><svg class="icon sm"><use href="#i-widgets"/></svg>所有设置</button>
+    <button class="button line" id="openPeek" data-action="openPeek"><svg class="icon sm"><use href="#i-preview"/></svg>速览所有栅栏</button>
   </footer>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <dialog id="confirm" aria-labelledby="confirmTitle">
+    <h2 id="confirmTitle">恢复最近布局</h2>
+    <p id="stamp"></p><p>将先保存当前布局，再恢复快照。设置、规则和磁盘文件不会改变。</p>
+    <div class="pair"><button class="button" autofocus id="cancel">取消</button><button class="button primary" id="accept">恢复</button></div>
+  </dialog>
+  <dialog id="shortcuts" aria-labelledby="keysTitle">
+    <div class="line"><h2 id="keysTitle">面板快捷键</h2><button class="icon-btn" id="dismiss" title="关闭"><svg class="icon sm"><use href="#i-close"/></svg></button></div>
+    <div class="line">搜索栅栏和功能<kbd>Ctrl K</kbd></div>
+    <div class="line">概览<kbd>Alt 1</kbd></div>
+    <div class="line">栅栏<kbd>Alt 2</kbd></div>
+    <div class="line">控制项<kbd>Alt 3</kbd></div>
+    <div class="line">所有设置<kbd>Ctrl ,</kbd></div>
+    <div class="line">速览所有栅栏<kbd>Ctrl P</kbd></div>
+    <div class="line">清除搜索或关闭<kbd>Esc</kbd></div>
+  </dialog>
 </div>
 
 <script>
@@ -180,13 +263,9 @@ __ICONS_SVG__
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const $ = id => document.getElementById(id);
 
-  // One feature of the Hub.  `key` is the settings path the host flips (`hub.openFeature`),
-  // `kind` says which control it takes; `info` is the drawer's two paragraphs and a tip about
-  // the deep settings the same feature also has.
-  //
-  // Every feature answers two ways, as the task asks: a switch (or a choice) that acts at
-  // once, and the ⓘ beside its name, which opens what it does, how to use it, and where to tune
-  // it further.  The four tiers are the order of the task's list.
+  // Capture only static copy, before inserting any user-supplied titles.
+  window.PecoFenceI18n?.capture(document.body)();
+  // Keys map to native settings paths or explicitly allowed actions.
   const TIERS = [
     {
       key: 'basic', name: '基础', title: '第一层 · 基础',
@@ -197,16 +276,16 @@ __ICONS_SVG__
           desc: '把图标归类，再整理顺序、尺寸、对齐和小工具，一次性排好。',
           value: '全部整理',
           info: {
-            how: '点这里运行所有步骤（归类 → 排序 → 调整尺寸 → 对齐 → 归拢小工具）。开始前会自动留一份快照，按 Ctrl+Z 或到“布局与备份”恢复即可。',
+            how: '整理前会自动保存布局快照。要恢复，请打开“布局与备份”。',
           },
         },
         {
           key: 'autoSortApps', icon: 'i-sort', action: true,
           name: '把应用自动归类',
-          desc: '只把桌面上的应用和文件分进最合适的栅栏，不移动栅栏本身。',
+          desc: '重新扫描桌面，把散落的应用和快捷方式放进已有栅栏。',
           value: '只归类应用',
           info: {
-            how: '点这里只做归类：按名称、类型、安装目录和快捷方式目标把应用放进最合适的栅栏，栅栏的位置和大小保持不变。',
+            how: '按栅栏名称和手动放入的应用来匹配。例如，把两个浏览器放进同一栅栏，再点这里归类其他浏览器。',
           },
         },
         {
@@ -215,7 +294,7 @@ __ICONS_SVG__
           desc: '把散落的图标收进合适的栅栏。',
           value: '立即整理',
           info: {
-            how: '点这里，或用托盘菜单的“立即应用整理规则”。整理后可以用 Ctrl+Z 撤销。',
+            how: '立即应用整理规则',
           },
         },
         {
@@ -401,157 +480,174 @@ __ICONS_SVG__
     },
   ];
 
-  let state = null;
-  // A switch's value: `settings` for most, the rule set (`rules.keepUpdated`) for that one.
-  const switchValue = path => {
-    if (!state) return false;
-    let at = path.startsWith('rules.') ? { rules: state.rules } : state.settings;
-    for (const part of path.split('.')) {
-      if (at == null) return false;
-      at = at[part];
-    }
-    return !!at;
-  };
-  const openDrawers = new Set();
-  const q = { text: '' };
-
-  const featureVisible = f => {
-    const text = q.text.trim().toLowerCase();
-    if (!text) return true;
-    const hay = [t(f.name), t(f.desc), f.name, f.desc].join(' ').toLowerCase();
-    return hay.includes(text);
-  };
-
-  // The small, well-known state of every switch the Hub owns.
-  const describeBool = (path, on) => {
-    if (!on) return t('关');
-    return t('开');
-  };
-
-  function drawSwitch(f, on, disabled) {
-    return `<button type="button" class="switch" role="switch" aria-checked="${on}" data-feature="${esc(f.key)}" ${disabled ? 'disabled' : ''} aria-label="${esc(t(f.name))}"></button>`;
-  }
-
-  function drawValue(f, label) {
-    return `<button type="button" class="button" data-action="${esc(f.key)}">${esc(t(label))}</button>`;
-  }
-
-  function drawChoice(f) {
-    const theme = state && state.settings && state.settings.theme || 'followWindowsMode';
-    const opts = [
-      ['followWindowsMode', t('跟随 Windows')],
-      ['light', t('浅色')],
-      ['dark', t('深色')],
-    ].map(([v, label]) => `<option value="${v}" ${v === theme ? 'selected' : ''}>${esc(label)}</option>`).join('');
-    return `<select data-choice="theme" aria-label="${esc(t(f.name))}">${opts}</select>`;
-  }
-
-  const VAULT = { box: null, chosen: null };
-
-  function vaultRow() {
-    const fences = (state && state.fences) || [];
-    const boxed = fences.filter(f => f && f.vault);
-    if (VAULT.box !== null && !boxed.some(f => f.id === VAULT.box)) VAULT.box = null;
-    const options = boxed.map(f =>
-      `<option value="${esc(f.id)}" ${f.id === VAULT.box ? 'selected' : ''}>${esc(f.title)}${f.vault.locked ? ' · ' + esc(t('已锁定')) : ''}</option>`).join('');
-    return `<div class="vault-controls">
-      ${boxed.length === 0
-        ? `<span class="value">${esc(t('还没有保险箱：先在栅栏标题上右键“设为私人保险箱…”'))}</span>`
-        : `<select data-choice="vault" aria-label="${esc(t('选择保险箱'))}">
-             <option value="">${esc(t('选择保险箱…'))}</option>${options}
-           </select>
-           <button type="button" class="button" data-vault="toggle">${esc(t('锁上 / 打开'))}</button>`}
-    </div>`;
-  }
+  let state, pendingRestore, view = 'home';
+  const find = $('find');
+  const action = (name, fields) => send({ type: 'action', name, ...fields });
+  const fold = text => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd');
+  const icon = id => `<span class="disc"><svg class="icon" aria-hidden="true"><use href="#${id}"/></svg></span>`;
+  const rows = new Map();
+  const features = TIERS.flatMap(tier => tier.features);
+  const tiles = [
+    ['autoOrganizeEverything', 'i-grid', t('全部整理')],
+    ['autoSortApps', 'i-sort', t('只归类应用')],
+    ['oneClickOrganize', 'i-inbox', t('按规则整理')],
+    ['quickScreenshot', 'i-camera', t('快速截图')],
+  ];
+  $('tiles').innerHTML = tiles.map(([key, glyph, title]) => {
+    const f = features.find(f => f.key === key);
+    return `<button class="tile plate line title" data-action="${key}" title="${esc(t(f.desc))}">${icon(glyph)}${esc(title)}</button>`;
+  }).join('');
 
   function featureRow(f) {
-    const s = state && state.settings;
-    if (!s && !f.action && f.key !== 'vault') return '';
-    const on = f.key === 'vault'
-      ? !!(VAULT.box && ((state.fences || []).find(x => x.id === VAULT.box)?.vault?.locked === false))
-      : switchValue(f.key);
-    let control;
-    if (f.key === 'vault') control = vaultRow();
-    else if (f.kind === 'theme') control = drawChoice(f);
-    else if (f.action) control = drawValue(f, f.value);
-    else control = drawSwitch(f, on, false);
-    const open = openDrawers.has(f.key);
-    return `
-    <div class="panel glass rise" data-row="${esc(f.key)}">
-      <div class="row">
-        <svg class="icon glyph"><use href="#${esc(f.icon)}"/></svg>
-        <div class="label">
-          <div>
-            <div class="t">${esc(t(f.name))}</div>
-            <div class="hint">${esc(t(f.desc))}</div>
-          </div>
-          <button type="button" class="info-btn" data-info="${esc(f.key)}" aria-expanded="${open}"
-            aria-label="${esc(tf('{0} 的作用与用法', [t(f.name)]))}">i</button>
-        </div>
-        ${control}
+    const special = f.key === 'vault' || f.key === 'theme';
+    let control = '';
+    if (f.action) control = `<button class="button" data-action="${f.key}">${esc(t(f.value))}</button>`;
+    else if (!special) control = `<button class="switch" role="switch" aria-checked="false" data-feature="${f.key}" aria-label="${esc(t(f.name))}"></button>`;
+    return `<div class="panel" data-row="${f.key}">
+      <div class="line">${icon(f.icon)}<div class="t fill">${esc(t(f.name))}</div>
+        <button class="info-btn" data-info="${f.key}" aria-expanded="false" aria-controls="how-${f.key}"
+          aria-label="${esc(tf('{0} 的作用与用法', [t(f.name)]))}">i</button>${control}
       </div>
-      <div class="drawer ${open ? 'open' : ''}" data-drawer="${esc(f.key)}">
-        ${open ? drawerBody(f) : ''}
-      </div>
+      <div class="hint">${esc(t(f.desc))}</div>
+      ${special ? `<div id="${f.key}Row"></div>` : ''}
+      <div class="drawer" id="how-${f.key}" aria-hidden="true"><p>${esc(t(f.info.how))}</p></div>
     </div>`;
   }
 
-  // The drawer answers the command centre's two questions in one panel: the line under the
-  // feature says what it is, this one says how to use it and where to tune it further.
-  // The drawer answers the second question the command centre asks: how to use the feature
-  // and where to tune it further. The line under its name already says what it does.
-  function drawerBody(f) {
-    const i = f.info;
-    return `
-      <h4>${esc(t('用法'))}</h4>
-      <p>${esc(t(i.how))}</p>
-`;
+  // Build controls once. Host updates patch values in place so switch animations,
+  // keyboard focus, open instructions and scroll positions survive an acknowledgement.
+  $('controls').innerHTML = TIERS.map(tier => `<section data-tier="${tier.key}">
+    <h2 class="section">${esc(t(tier.name))}</h2>
+    <div class="plate">${tier.features.map(featureRow).join('')}</div></section>`).join('');
+  for (const f of features) {
+    const label = tiles.find(([key]) => key === f.key)?.[2];
+    rows.set(f.key, {
+      row: document.querySelector(`[data-row="${f.key}"]`),
+      text: fold([t(f.name), t(f.desc), f.name, f.desc, label, f.value && t(f.value)].join(' ')),
+    });
+  }
+  $('themeRow').innerHTML = `<select id="theme" data-choice="theme" aria-label="${esc(t('明暗外观'))}">
+    <option value="followWindowsMode">${esc(t('跟随 Windows 模式'))}</option>
+    <option value="followAppMode">${esc(t('跟随应用模式'))}</option>
+    <option value="light">${esc(t('浅色'))}</option><option value="dark">${esc(t('深色'))}</option></select>`;
+  $('theme').onchange = e => send({ type: 'value', feature: 'theme', value: e.target.value });
+  $('vaultRow').innerHTML = `<div id="vaultControls" class="line">
+    <select class="fill" id="vaultPick" aria-label="${esc(t('选择保险箱'))}"></select>
+    <button class="button" id="vaultToggle"></button></div>`;
+  const selectedBox = () => state.boxes.find(b => String(b.slot) === $('vaultPick').value);
+  function updateBoxButton() {
+    const box = selectedBox();
+    $('vaultToggle').disabled = !box;
+    $('vaultToggle').textContent = !box ? t('锁上 / 打开') : box.locked ? t('打开') : t('锁上保险箱');
+  }
+  $('vaultPick').onchange = updateBoxButton;
+  $('vaultToggle').onclick = () => {
+    const box = selectedBox();
+    if (box) action('vaultToggle', { slot: box.slot, locked: box.locked });
+  };
+  function updateSecurity(boxes) {
+    const open = boxes.filter(b => !b.locked).length;
+    $('security').dataset.status = !boxes.length ? 'none' : open ? 'open' : 'locked';
+    $('securityText').textContent = !boxes.length ? t('尚未设置私人保险箱')
+      : open ? tf('有 {0} 个保险箱未锁定', [open]) : t('所有保险箱均已锁定');
+    $('vaultControls').hidden = !boxes.length;
+    const pick = $('vaultPick');
+    const selected = selectedBox();
+    pick.replaceChildren(new Option(t('选择保险箱…'), ''), ...boxes.map(b =>
+      new Option(`${tf('保险箱 {0}', [b.slot + 1])} · ${b.locked ? t('已锁定') : t('已解锁')}`, b.slot)));
+    if (selected) pick.value = selected.slot;
+    updateBoxButton();
   }
 
-  function render() {
-    const scroller = $('scroller');
-    scroller.innerHTML = TIERS.map(tier => {
-      const rows = tier.features.filter(featureVisible).map(featureRow).join('');
-      if (!rows) return '';
-      const badge = tier.badge ? `<span class="badge">${esc(t(tier.badge))}</span>` : '';
-      return `<section class="tier ${tier.badge ? 'premium' : ''}" data-tier="${tier.key}">
-        <div class="tier-head"><span class="n">${esc(t(tier.name))}</span><span class="t">${esc(t(tier.title))}</span>${badge}</div>
-        ${rows}
-      </section>`;
-    }).join('');
-    // The switch and the ⓘ of one feature keep their drawer open across a redraw.
-    $('findBox').classList.toggle('hidden', false);
-    bind();
+  const fenceTypes = {
+    group: ['i-grid', t('栅栏')], loose: ['i-desktops', t('桌面')], tool: ['i-widgets', t('小工具')],
+    smart: ['i-smart', t('智能栅栏')], portal: ['i-folder', t('文件夹门户')],
+  };
+  let directory = [];
+  function updateDirectory(fences) {
+    let grouped = 0, loose = 0;
+    directory = fences.map(f => {
+      const [glyph, kind] = fenceTypes[f.kind];
+      if (f.kind === 'loose') loose += f.count;
+      if (f.kind === 'group') grouped += f.count;
+      const title = f.title || kind;
+      const row = document.createElement('button');
+      row.className = 'line fence';
+      row.title = `${title} · ${t('栅栏选项…')}`;
+      row.dataset.fence = f.id;
+      // All user data goes through textContent, not the translation catalog or HTML parser.
+      row.innerHTML = `${icon(glyph)}<div class="fill"><div class="title" dir="auto"></div><div class="meta"></div></div>
+        <svg class="icon sm"><use href="#i-jump"/></svg>`;
+      row.querySelector('.title').textContent = title;
+      row.querySelector('.meta').textContent = f.count == null ? kind : `${kind} · ${tf('{0} 个图标', [f.count])}`;
+      return { row, text: fold(`${title} ${kind}`) };
+    });
+    $('fences').replaceChildren(...directory.map(f => f.row));
+    $('total').textContent = fences.length;
+    $('loose').textContent = loose;
+    $('grouped').textContent = grouped;
+    const total = grouped + loose;
+    const percent = total ? Math.round(grouped * 100 / total) : 0;
+    $('percent').textContent = total ? `${percent}%` : '—';
+    $('progress').setAttribute('stroke-dasharray', `${percent} 100`);
   }
 
-  function bind() {
-    document.querySelectorAll('[data-feature]').forEach(el => {
-      el.onclick = () => send({ type: 'toggle', feature: el.dataset.feature });
-    });
-    document.querySelectorAll('[data-info]').forEach(el => {
-      el.onclick = () => {
-        const k = el.dataset.info;
-        if (openDrawers.has(k)) openDrawers.delete(k); else openDrawers.add(k);
-        render();
-        const row = document.querySelector(`[data-row="${CSS.escape(k)}"]`);
-        row && row.scrollIntoView({ block: 'nearest' });
-        const again = document.querySelector(`[data-info="${CSS.escape(k)}"]`);
-        again && again.focus();
-      };
-      el.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); } };
-    });
-    document.querySelectorAll('select[data-choice]').forEach(el => {
-      el.onchange = () => send({ type: 'value', feature: el.dataset.choice, value: el.value });
-    });
-    document.querySelectorAll('[data-action]').forEach(el => {
-      el.onclick = () => send({ type: 'action', name: el.dataset.action });
-    });
-    document.querySelectorAll('[data-vault]').forEach(el => {
-      el.onclick = () => send({ type: 'vaultToggle', fence: VAULT.box });
-    });
-    const vaultPick = document.querySelector('select[data-choice="vault"]');
-    if (vaultPick) vaultPick.onchange = () => { VAULT.box = vaultPick.value || null; render(); };
+  function filter() {
+    const query = fold(find.value.trim());
+    const matches = text => query.split(/\s+/).every(word => text.includes(word));
+    const showList = query || view === 'list';
+    const showControls = query || view === 'tools';
+    $('overview').hidden = !!query || view !== 'home';
+    for (const button of document.querySelectorAll('nav button')) {
+      button.setAttribute('aria-pressed', !query && view === button.dataset.view);
+    }
+    let count = 0;
+    if (showList) for (const f of directory) {
+      f.row.hidden = !matches(f.text);
+      if (!f.row.hidden) ++count;
+    }
+    $('directory').hidden = !count;
+    $('scope').textContent = tf('不含保险箱 · {0}', [count]);
+    let any = false;
+    if (showControls) {
+      for (const { row, text } of rows.values()) row.hidden = !matches(text);
+      for (const tier of $('controls').children) {
+        tier.hidden = !tier.querySelector('[data-row]:not([hidden])');
+        if (!tier.hidden) any = true;
+      }
+    }
+    $('controls').hidden = !any;
+    $('empty').hidden = count || any || !$('overview').hidden;
+    $('empty').textContent = query ? t('没有匹配的栅栏或功能') : t('没有可显示的普通栅栏');
   }
+  function switchView(next) {
+    view = next;
+    find.value = '';
+    filter();
+    $('scroller').scrollTop = 0;
+  }
+  $('security').onclick = () => {
+    switchView('tools');
+    const row = rows.get('vault').row;
+    row.scrollIntoView({ block: 'center' });
+    (state.boxes.length ? $('vaultPick') : row.querySelector('[data-info]')).focus({ preventScroll: true });
+  };
+  $('hub').addEventListener('click', e => {
+    const button = e.target.closest('button');
+    if (!button) return;
+    const { view: target, feature, action: name, info, fence } = button.dataset;
+    if (target) switchView(target);
+    else if (feature) send({ type: 'toggle', feature });
+    else if (name) action(name);
+    else if (fence) action('fenceOptions', { id: fence });
+    else if (info) {
+      const drawer = $('how-' + info);
+      const open = drawer.classList.toggle('open');
+      drawer.setAttribute('aria-hidden', !open);
+      button.setAttribute('aria-expanded', open);
+      if (open) rows.get(info).row.scrollIntoView({ block: 'nearest' });
+    }
+  });
 
   function toast(text, error) {
     const el = $('toast');
@@ -562,30 +658,39 @@ __ICONS_SVG__
     toast.timer = setTimeout(() => el.classList.remove('show'), 3200);
   }
 
-  // The host's messages: the state, a toast of what a switch did, the notification that a
-  // private box needs its password (the host's own password window does the talking), and the
-  // results of the actions that open something.
+  function updateState(m) {
+    state = m;
+    document.documentElement.classList.add('ready');
+    if (m.themeMode) document.documentElement.classList.toggle('light', m.themeMode === 'light');
+    if (m.accent) document.documentElement.style.setProperty('--accent', m.accent);
+    $('note').textContent = m.shortcut ? tf('快捷键 {0}', [m.shortcut]) : t('没有快捷键');
+    $('pin').title = m.desktopShortcut ? t('从桌面移除快捷方式') : t('把快捷方式固定到桌面');
+    $('pin').setAttribute('aria-pressed', !!m.desktopShortcut);
+    document.title = t('YuuDesk 快捷面板');
+    for (const el of document.querySelectorAll('[data-feature]')) {
+      const path = el.dataset.feature.split('.');
+      const root = path[0] === 'rules' ? m : m.settings;
+      const value = path.reduce((obj, part) => obj?.[part], root);
+      el.setAttribute('aria-checked', value === true);
+    }
+    if ($('theme').value !== m.settings?.theme) $('theme').value = m.settings?.theme || 'followWindowsMode';
+    $('latest').textContent = m.latest
+      ? tf('{0} 个快照 · 最近保存 {1}', [m.snapshotCount, new Date(m.latest.ts * 1000).toLocaleString()])
+      : tf('{0} 个快照 · 暂无可安全恢复的快照', [m.snapshotCount]);
+    $('restore').disabled = !m.latest;
+    updateDirectory(m.fences || []);
+    updateSecurity(m.boxes || []);
+    filter();
+    requestAnimationFrame(() => document.documentElement.classList.add('shown'));
+    send({ type: 'drawn' });
+  }
+
+  // Only a snapshot explicitly shown by native state can be restored. Native code
+  // rechecks the ID and safety conditions before invoking Settings' backed-up restore.
   if (wv) wv.addEventListener('message', e => {
     const m = e.data;
     if (m.type === 'state') {
-      state = m;
-      document.documentElement.classList.add('ready');
-      if (m.themeMode) document.documentElement.classList.toggle('light', m.themeMode === 'light');
-      if (m.accent) {
-        document.documentElement.style.setProperty('--accent', m.accent);
-        document.documentElement.style.setProperty('--accent-hover', m.accent);
-      }
-      const where = m.where || '';
-      $('where').textContent = where ? t(where) : '';
-      $('note').textContent = m.shortcut
-        ? tf('快捷键 {0}', [m.shortcut])
-        : t('没有快捷键');
-      $('pin').title = m.desktopShortcut ? t('从桌面移除快捷方式') : t('把快捷方式固定到桌面');
-      // The name of the page's title: the Hub is the PecoFence Shortcut.
-      document.title = t('YuuDesk 快捷面板');
-      render();
-      requestAnimationFrame(() => document.documentElement.classList.add('shown'));
-      send({ type: 'drawn' });
+      updateState(m);
     } else if (m.type === 'toast') {
       toast(t(m.text || ''), !!m.error);
     } else if (m.type === 'featureState') {
@@ -596,13 +701,40 @@ __ICONS_SVG__
   });
 
   $('close').onclick = () => send({ type: 'close' });
-  $('pin').onclick = () => send({ type: 'action', name: 'desktopShortcut' });
-  $('openSettings').onclick = () => send({ type: 'action', name: 'openSettings' });
-  $('openPeek').onclick = () => send({ type: 'action', name: 'openPeek' });
-  $('find').addEventListener('input', e => { q.text = e.target.value; render(); });
-  $('find').addEventListener('keydown', e => { if (e.key === 'Escape') { $('find').value = ''; q.text = ''; render(); send({ type: 'close' }); } });
+  $('refresh').onclick = () => send({ type: 'refresh' });
+  find.addEventListener('input', filter);
+  $('restore').onclick = () => {
+    if (!state?.latest) return;
+    pendingRestore = state.latest.id;
+    $('stamp').textContent = $('latest').textContent;
+    $('confirm').showModal();
+  };
+  $('cancel').onclick = () => { pendingRestore = null; $('confirm').close(); $('restore').focus(); };
+  $('accept').onclick = () => {
+    if (!pendingRestore) return;
+    action('restoreSnapshot', { id: pendingRestore });
+    pendingRestore = null;
+    $('confirm').close();
+  };
+  $('keys').onclick = () => $('shortcuts').showModal();
+  $('dismiss').onclick = () => $('shortcuts').close();
+  document.querySelectorAll('dialog').forEach(dialog => dialog.addEventListener('click', e => {
+    if (e.target === dialog) dialog.close();
+  }));
   addEventListener('keydown', e => {
-    if (e.key === 'Escape' && document.activeElement !== $('find')) send({ type: 'close' });
+    if (e.isComposing) return;
+    if (document.querySelector('dialog[open]')) {
+      // Keep navigation inside the modal. Native dialog handling owns Escape and Tab.
+      if (e.key === 'F5' || (e.ctrlKey && ['k', 'f', ',', 'p'].includes(e.key.toLowerCase()))) e.preventDefault();
+      return;
+    }
+    if (e.altKey && /^[123]$/.test(e.key)) { e.preventDefault(); switchView(['home','list','tools'][Number(e.key)-1]); return; }
+    if (e.ctrlKey && (e.key.toLowerCase() === 'k' || e.key.toLowerCase() === 'f')) { e.preventDefault(); $('scroller').scrollTop = 0; if (view === 'home') switchView('list'); find.focus(); return; }
+    if (e.ctrlKey && e.key === ',') { e.preventDefault(); action('openSettings'); return; }
+    if (e.ctrlKey && e.key.toLowerCase() === 'p') { e.preventDefault(); action('openPeek'); return; }
+    if (e.key === 'F5') { e.preventDefault(); send({ type: 'refresh' }); return; }
+    if (e.key === 'Escape' && document.activeElement === find && find.value) { find.value = ''; filter(); return; }
+    if (e.key === 'Escape') send({ type: 'close' });
   });
 
   send({ type: 'ready' });
