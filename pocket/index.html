@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f6fa">
+  <meta name="referrer" content="no-referrer">
+  <title>YuuDesk Pocket</title>
+  <script>
+    // Consume the fragment before loading the app, including on same-page navigation.
+    function takeLayout() {
+      if (!location.hash.startsWith('#layout=')) return null;
+      const code = location.hash.slice(8);
+      history.replaceState(null, '', location.pathname + location.search);
+      return code;
+    }
+    let incomingLayout = takeLayout();
+  </script>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./assets/icon-180.png">
+  <link rel="icon" href="./assets/icon-192.png">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header><nav>
+    <div class="brand"><img src="./assets/icon-192.png" alt="">YuuDesk <span>Pocket</span></div>
+    <label class="language" data-label="language"><i data-icon="globe-outline"></i>
+      <select id="language" data-label="language">
+        <option value="en">English</option><option value="vi">Tiếng Việt</option><option value="zh-CN">简体中文</option>
+      </select>
+    </label>
+    <button id="help" data-label="help"><i data-icon="help-circle-outline"></i></button>
+    <input hidden id="file" type="file" accept=".json,application/json">
+    <button id="open" data-label="open"><i data-icon="folder-open-outline"></i><span data-t="open"></span></button>
+    <button id="export" class="primary" data-label="export"><i data-icon="share-outline"></i><span data-t="export"></span></button>
+  </nav></header>
+  <main>
+    <section class="workspace">
+      <div class="heading">
+        <div>
+          <label class="display"><h1 id="screenName"></h1><i data-icon="chevron-down"></i><select id="screen" data-label="display"></select></label>
+          <div class="meta"><span id="size"></span><span id="source"></span></div>
+        </div>
+        <div class="history">
+          <button id="undo" data-label="undo"><i data-icon="arrow-undo-outline"></i></button>
+          <button id="redo" data-label="redo"><i data-icon="arrow-redo-outline"></i></button>
+        </div>
+      </div>
+      <div id="stage"><div id="board"></div></div>
+      <div class="tools">
+        <button id="presets"><i data-icon="grid-outline"></i><span data-t="presets"></span><i data-icon="chevron-down"></i></button>
+        <label class="snap"><span data-t="snap"></span><input type="checkbox" role="switch" id="snap" checked></label>
+      </div>
+      <div class="status"><span id="check" role="status"></span><span data-t="hint"></span></div>
+    </section>
+    <aside>
+      <section class="panel">
+        <h2><span data-t="fences"></span> <span class="total" id="total"></span></h2>
+        <div id="list"></div>
+        <p id="empty" data-t="empty" hidden></p>
+      </section>
+      <section class="panel" id="inspector">
+        <h2><span data-t="geometry"></span><small>DIP</small></h2>
+        <fieldset>
+          <div class="fields">
+            <label>X<input id="x" type="number" inputmode="numeric"></label>
+            <label>Y<input id="y" type="number" inputmode="numeric"></label>
+            <label><span data-t="width"></span><input id="width" type="number" inputmode="numeric"></label>
+            <label><span data-t="height"></span><input id="height" type="number" inputmode="numeric"></label>
+          </div>
+          <h3 data-t="align"></h3><div class="alignment"></div>
+        </fieldset>
+        <p id="locked" data-t="locked" hidden></p>
+      </section>
+    </aside>
+  </main>
+  <dialog id="sheet" aria-labelledby="sheetTitle">
+    <div class="sheetHead"><h2 id="sheetTitle"></h2><button id="close" data-label="close"><i data-icon="close"></i></button></div>
+    <section id="guide" hidden>
+      <ol><li data-t="step1"></li><li data-t="step2"></li><li data-t="step3"></li></ol>
+      <h3 data-t="install"></h3><p data-t="installHelp"></p><p data-t="privacy"></p>
+      <button id="demo" data-t="demoOpen"></button>
+    </section>
+    <section id="arrange" hidden>
+      <p data-t="arrangeHelp"></p>
+      <button data-preset="grid" data-t="grid"></button>
+      <button data-preset="columns" data-t="columns"></button>
+      <button data-preset="rows" data-t="rows"></button>
+    </section>
+    <section id="send" hidden>
+      <p id="sendInfo"></p><p id="warning"></p>
+      <button id="copy" hidden><i data-icon="copy-outline"></i><span data-t="copy"></span></button>
+      <button id="share" hidden><i data-icon="share-outline"></i><span data-t="share"></span></button>
+      <button id="download"><i data-icon="download-outline"></i><span data-t="download"></span></button>
+      <p role="status" id="result"></p>
+    </section>
+  </dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>
